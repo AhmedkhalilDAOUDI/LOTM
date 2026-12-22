@@ -23,7 +23,7 @@ light('#fff1e4', 2.1, [-2.2, 3.6, 4.6], true); light('#e8edf5', 0.55, [3.2, 1.6,
 
 const VIEWS = { full: [[0, 1.02, 8.5], [0, 0.93, 0]], face: [[0, 1.56, 1.75], [0, 1.545, 0]], bust: [[0.25, 1.45, 3.2], [0, 1.36, 0]], three: [[1.05, 1.60, 1.45], [0, 1.545, 0]], side: [[1.9, 1.56, 0], [0, 1.54, 0]], back: [[0, 1.3, -8.5], [0, 0.93, 0]], dress: [[-1.2, 0.9, 5], [0, 0.55, 0]], hand: [[1.5, 1.0, 1.6], [0.24, 0.85, 0.02]], feet: [[1.2, 0.5, 2.4], [0, 0.16, 0]], quarter: [[4.6, 1.2, 7.1], [0, 0.93, 0]] };
 let hero, name, speed = 0, spin = false, frozen = null;
-export function show(id, quality = 1) { if (hero) { scene.remove(hero.root); hero.material.dispose(); } name = id; hero = new Character(CAST[id], quality); scene.add(hero.root); if (window.studio) window.studio.hero = hero; mark(); }
+export function show(id, quality = 1, fine) { if (hero) { scene.remove(hero.root); hero.material.dispose(); } name = id; hero = new Character(CAST[id], quality, fine); scene.add(hero.root); if (window.studio) window.studio.hero = hero; mark(); }
 let shown = 'full';
 export function view(v) { shown = v; const [p, t] = VIEWS[v], y = (hero.frame.H[1] - 1.566) * (['full', 'back', 'quarter', 'dress', 'feet'].includes(v) ? 0 : 1); camera.position.set(p[0], p[1] + y, p[2]); controls.target.set(t[0], t[1] + y, t[2]); controls.update(); }
 const MOODS = { calm: { smile: 0.35 }, smile: { smile: 1, squint: 0.55, raise: 0.3 }, stern: { smile: -0.5, anger: 1, squint: 0.25 }, surprised: { smile: 0, raise: 1.1 }, worried: { smile: -0.6, anger: -1.2, raise: 0.4 } };

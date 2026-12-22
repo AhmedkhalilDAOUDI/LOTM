@@ -1,7 +1,7 @@
 // Everyone in the city, described for the tailor. Garments go on in order: legs, body, coat, over-layers, hair, hat, glasses.
 import { person } from './tailor.js';
 
-const def = (id, name, role, style, spec) => { const build = person({ seed: [...id].reduce((a, x) => a * 31 + x.charCodeAt(0), 7) >>> 0, ...spec }); return { id, name, role, build, style: { sway: spec.sex === 'f' ? 1 : 0.6, arms: 0.9, ...style } }; };
+const def = (id, name, role, style, spec) => { const build = person({ id, seed: [...id].reduce((a, x) => a * 31 + x.charCodeAt(0), 7) >>> 0, ...spec }); return { id, name, role, build, style: { sway: spec.sex === 'f' ? 1 : 0.6, arms: 0.9, ...style } }; };
 const BLACK = ['#29262c', '#17151a', '#4a454e'], DARK = ['#3a2b25', '#211815', '#5e483c'], BROWN = ['#6b4931', '#43301f', '#936b4a'], RED = ['#7d3c26', '#522417', '#ab6040'], BLONDE = ['#d6a552', '#a87c34', '#f4d083'], GREY = ['#8f8d90', '#66646a', '#bab8ba'], WHITE = ['#d3d0cb', '#a19e9c', '#efede9'];
 
 export const MAIN = [

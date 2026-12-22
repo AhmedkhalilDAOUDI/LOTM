@@ -11,7 +11,9 @@ const FRAG_HEAD = /* glsl */`
 centroid varying vec4 vM; centroid varying vec3 vE; centroid varying vec2 vU; centroid varying vec3 vT; centroid varying vec3 vB;
 uniform vec3 uCam; uniform vec4 uEye; uniform vec4 uLid; uniform vec4 uIris; uniform vec4 uBrow; uniform vec4 uMouth;
 uniform vec3 uIrisA, uIrisB, uLashC, uBrowC, uLipC, uSkinShade; uniform vec4 uLive; uniform vec4 uMood; uniform vec2 uGaze; uniform vec3 uBlush; uniform vec2 uAged;
-float gKind; vec3 gT; float gHairShift;
+uniform vec3 uSkull; float gKind; vec3 gT; float gHairShift;
+// Illustrated hair: tapered highlight blades on a ring round the crown (after Humanoit, MIT).
+float blade(float x, float arc, float c, float w, float h){ float d = abs(x - c + .52 * arc) / w + pow(abs(arc / h), 1.75), a = max(.10, .55 * fwidth(d)); return 1. - smoothstep(1. - a, 1. + a, d); }
 #include <common>
 float bandS(float d, float h, float a){ return smoothstep(-a, a, d) * smoothstep(-a, a, h - d); }
 void paintFace(vec3 p, inout vec3 col, inout float rough, inout vec3 glow){
@@ -63,6 +65,9 @@ void paintFace(vec3 p, inout vec3 col, inout float rough, inout vec3 glow){
     vec2 s = vec2(iq.x * sd, iq.y); float ca = aa;
     vec2 h1 = (s - vec2(-.0031, .0036)) / vec2(1., 1.25); float k1 = smoothstep(.0019 + ca, .0019 - ca, length(h1));
     float k2 = smoothstep(.0010 + ca, .0010 - ca, length(s - vec2(.0033, -.0040))) * .75; float tiny = min(1., 2. * pow(.0019 / ca, 2.)); k1 *= tiny; k2 *= tiny; /* a highlight smaller than a pixel fades instead of whitening the eye */
+    #ifdef FINE
+    { float v = (q.y - L) / max(U - L, 1e-5), lidS = clamp(smoothstep(.32, .92, v) * .88 + pow(abs(x), 1.8) * .65, 0., 1.); e *= mix(vec3(1.), vec3(.42, .33, .38), lidS * .42); } // soft shade under the lid and in the corners (after Charbaby, MIT)
+    #endif
     e = mix(e, vec3(1.), clamp(k1 + k2, 0., 1.));
     col = mix(col, e, open); rough = mix(rough, .55, open); // reflections are painted, so real ones must not wash out the iris
     glow += open * (e * .05 + vec3(.55) * (k1 + k2 * .5));
@@ -102,12 +107,16 @@ void paintFace(vec3 p, inout vec3 col, inout float rough, inout vec3 glow){
 }
 vec3 wrapLight(float nl){
   if (gKind < .5) return vec3(clamp((nl + .10) / 1.10, 0., 1.));
+  #ifdef FINE
+  if (gKind > .5 && gKind < 1.5) { float d = clamp((nl + .32) / 1.32, 0., 1.); d = mix(d, smoothstep(.06, .62, d), .55); float w = clamp((nl + .55) / 1.55, 0., 1.) * (1. - clamp(nl, 0., 1.) * .55); return mix(uSkinTerm * d, vec3(d), smoothstep(.05, .7, d)) + vec3(.85, .34, .28) * w * .15; } // red light travels furthest under skin (after Charbaby, MIT)
+  if (gKind > 1.5 && gKind < 2.5) { float d = clamp((nl + .22) / 1.22, 0., 1.), k = mix(d, .38 * smoothstep(.04, .26, d) + .62 * smoothstep(.34, .66, d), .5); return mix(vec3(1.12, .92, .86) * k, vec3(k), smoothstep(.1, .8, k)); }
+  #endif
   if (gKind < 1.5) { float d = clamp((nl + .32) / 1.32, 0., 1.); d = mix(d, smoothstep(.06, .62, d), .55); return mix(uSkinTerm * d, vec3(d), smoothstep(.05, .7, d)); }
   if (gKind < 2.5) return vec3(clamp((nl + .18) / 1.18, 0., 1.));
   return vec3(clamp(nl, 0., 1.));
 }`.replace('uniform vec3 uCam;', 'uniform vec3 uCam; const vec3 uSkinTerm = vec3(1.18, .74, .68);');
 
-export function characterMaterial(look) {
+export function characterMaterial(look, fine = false, skull = [0, 1.58, 0]) {
   const c = (h) => new THREE.Color(h), v4 = (a) => new THREE.Vector4(...a);
   const u = {
     uCam: { value: new THREE.Vector3(0, 0, 2) }, uGaze: { value: new THREE.Vector2() },
@@ -115,11 +124,12 @@ export function characterMaterial(look) {
     uMood: { value: new THREE.Vector4() },  // smile, squint, brow angle, brow raise
     uEye: { value: v4(look.eye) }, uLid: { value: v4(look.lid) }, uIris: { value: v4(look.iris) }, uBrow: { value: v4(look.brow) }, uMouth: { value: v4(look.mouth) },
     uIrisA: { value: c(look.irisDark) }, uIrisB: { value: c(look.irisLight) }, uLashC: { value: c(look.lash) }, uBrowC: { value: c(look.browColor) },
-    uLipC: { value: c(look.lip) }, uSkinShade: { value: c(look.skinShade) }, uBlush: { value: new THREE.Vector3(...look.blush) }, uAged: { value: new THREE.Vector2(look.age ?? 0, look.stubble ?? 0) },
+    uSkull: { value: new THREE.Vector3(...skull) }, uLipC: { value: c(look.lip) }, uSkinShade: { value: c(look.skinShade) }, uBlush: { value: new THREE.Vector3(...look.blush) }, uAged: { value: new THREE.Vector2(look.age ?? 0, look.stubble ?? 0) },
   };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 1 });
   m.userData.uniforms = u;
-  m.customProgramCacheKey = () => 'character-v9';
+  m.customProgramCacheKey = () => 'character-v13' + (fine ? 'fine' : '');
+  if (fine) m.defines = { ...m.defines, FINE: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
@@ -144,19 +154,32 @@ export function characterMaterial(look) {
       .replace('#include <lights_physical_pars_fragment>', physical)
       .replace('#include <color_fragment>', `#include <color_fragment>
         gKind = floor( vM.x + .5 ); gT = normalize( vT + vec3( 1e-5 ) ); gHairShift = 0.;
-        float fRough = vM.y; vec3 fGlow = vec3( 0. );
+        float fRough = vM.y; float fMetal = vM.z;
+        #ifdef FINE
+        if ( gKind == 2. ) { fRough = .58; fMetal = 0.; }
+        #endif
+        vec3 fGlow = vec3( 0. );
         if ( gKind == 1. && vE.z > 0. ) paintFace( vE, diffuseColor.rgb, fRough, fGlow );
         if ( gKind == 3. && vE.z > 5. ) fGlow = diffuseColor.rgb * 2.6; // lamp flame
         float strand = 0.;
         if ( gKind == 2. ) {
           float a = vU.x * 7.; float fade = 1. - smoothstep( .5, 2.2, fwidth( a ) );
           strand = ( sin( a ) * .5 + sin( a * 2.37 + 1.3 ) * .3 + sin( a * 5.1 + 4. ) * .2 ) * fade;
-          diffuseColor.rgb *= 1. + strand * .16; gHairShift = strand * .07;
+          
+          #ifdef FINE
+            strand = mix( strand, sin( a * 9.3 + 2. ) * ( 1. - smoothstep( .5, 2.2, fwidth( a * 9.3 ) ) ), .45 ); diffuseColor.rgb *= 1. + strand * .15; gHairShift = strand * .07;
+          #else
+            diffuseColor.rgb *= 1. + strand * .16; gHairShift = strand * .07;
+          #endif
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.z; totalEmissiveRadiance += fGlow;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fMetal; totalEmissiveRadiance += fGlow;')
       .replace('#include <normal_fragment_maps>', `
+        #ifdef FINE
+        if ( gKind == 2. ) normal = normalize( normal + normalize( cross( normal, gT ) ) * strand * .06 ); // more than this speckles where lamplight fades out
+        #else
         if ( gKind == 2. ) normal = normalize( normal + normalize( cross( normal, gT ) ) * strand * .22 );
+        #endif
         if ( gKind == 0. ) {
           float w1 = ( vB.x + vB.z + vB.y ) * 2600., w2 = ( vB.x + vB.z - vB.y ) * 2600., wf = 1. - smoothstep( .5, 1.7, fwidth( w1 ) + fwidth( w2 ) );
           normal = normalize( normal + vec3( cos( w1 ), cos( w2 ), 0. ) * .07 * wf );
@@ -169,7 +192,18 @@ export function characterMaterial(look) {
         if ( gKind == 0. ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .10 ) ); // cloth never flashes like lacquer
         if ( gKind == 0. && ! gl_FrontFacing ) { reflectedLight.directSpecular *= 0.; reflectedLight.directDiffuse *= .35; } // the inside of a skirt or coat is in the wearer's own shade
         if ( gKind == 1. ) { reflectedLight.directDiffuse = min( reflectedLight.directDiffuse, diffuseColor.rgb * .80 ); reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .06 ) ); } // unshadowed back lights must not burn out skin
-        if ( gKind == 2. ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .16 ) );`);
+        if ( gKind == 2. ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .16 ) );
+        #ifdef FINE
+        if ( gKind == 2. && vM.z > .015 ) {
+          float hx = vM.y * 2. - 1., seed = vM.z - .5, t = vU.y, rise = normalize( vB - uSkull ).y, side = smoothstep( .26, .74, saturate( dot( normal, normalize( vViewPosition ) ) ) );
+          float edge = smoothstep( .59, .94, abs( hx ) ), y = t - .42 + .28 * seed, ridge = blade( hx, .16 * y, .64 + .29 * seed, .049, .056 );
+          float arc = rise - .60 + .125 * seed - .035 * hx * hx, c0 = .46 * seed;
+          float crest = blade( hx, arc, c0, .23, .108 - .09 * seed ) + .92 * blade( hx, arc + .022, c0 + .34, .074, .069 ) + .79 * blade( hx, arc - .02, c0 - .34, .053, .046 ), halo = exp( -54. * arc * arc ) * ( 1. - .63 * hx * hx );
+          vec3 dim = vec3( 1. ) - vec3( .30, .36, .40 ) * ( edge * .8 + ridge * side ); // locks part from each other in shade that keeps its colour
+          float shine = smoothstep( 0., .09, t ) * ( .35 + .65 * ao ) * ( .48 * crest * side + .34 * halo );
+          reflectedLight.directDiffuse *= dim * ( 1. + shine ); reflectedLight.indirectDiffuse *= dim * ( 1. + shine );
+        }
+        #endif`);
   };
   return m;
 }

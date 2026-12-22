@@ -174,6 +174,7 @@ export class Builder {
     }, {
       softFrom: center, ...o, center: undefined, wrap: true, exact: true, kind: KIND.hair, // a lock faces out from its own core, not from the head rough: 0.58,
       color: (u, v) => midC.clone().lerp(rootC, 1 - smooth(0, 0.3, v)).lerp(tipC, smooth(0.45, 1, v)),
+      ...(this.fine && { rough: (u) => 0.5 + 0.5 * Math.cos(u * TAU), metal: 0.02 + 0.98 * ((seed * 0.61803) % 1) }), // finer hair shading reads the place across a lock and the lock's number from here
       ext: (u, v) => rows[Math.round(v * n)][3], uv: (u, v) => [Math.cos(u * TAU) * 0.5 * (o.width ?? 0.03) * 100 + seed * 7.3, v],
     });
   }
@@ -238,7 +239,7 @@ export class Builder {
       for (let i = 0; i < n; i++) ao[i] = sum[i] / cnt[i];
     }
     // Faces stay clean: features are drawn, not carved out by occlusion.
-    for (let i = 0; i < n; i++) this.mat[i * 4 + 3] = this.mat[i * 4] === KIND.skin && this.ext[i * 3 + 2] > 0.02 ? lerp(ao[i], 1, 0.6) : ao[i];
+    for (let i = 0; i < n; i++) this.mat[i * 4 + 3] = this.mat[i * 4] === KIND.skin && this.ext[i * 3 + 2] > 0.02 ? lerp(ao[i], 1, 0.6) : i >= (this.overlay ?? Infinity) ? lerp(ao[i], 1, 0.7) : ao[i]; // locks laid on the hair are not shaded by the hair they lie on
   }
   geometry() {
     const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute;

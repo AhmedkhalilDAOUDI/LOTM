@@ -70,6 +70,16 @@ export function hair(c, o) {
   }
 }
 
+// Fine locks lie over the sculpted hair and move with whatever part of it is nearest.
+export function fineLocks(b, H, center, tones, strands) {
+  const near = []; for (let i = 0; i < b.pos.length / 3; i += 3) if (b.mat[i * 4] === KIND.hair) near.push(i); const P = b.pos.slice(), si = b.si.slice(), sw = b.sw.slice();
+  const follow = () => { const seen = new Map(); return (p, u, v) => { if (!seen.has(v)) { let best = 0, low = 1e9; for (const i of near) { const d = (P[i * 3] - p.x) ** 2 + (P[i * 3 + 1] - p.y) ** 2 + (P[i * 3 + 2] - p.z) ** 2; if (d < low) { low = d; best = i; } } seen.set(v, [0, 1, 2, 3].map((k) => [si[best * 4 + k], sw[best * 4 + k]]).filter((x) => x[1] > 0)); } return seen.get(v); }; };
+  for (const [part, w, thick, n, out] of [['head', 0.0034, 0.5, 14, 0], ['lip', 0.0015, 0.7, 8, 0.0004]]) (strands[part] ?? []).forEach((a, i) => {
+    const pts = []; for (let k = 0; k < a.length; k += 3) { const p = V(a[k], a[k + 1], a[k + 2]).multiplyScalar(1e-4).add(H); p.addScaledVector(p.clone().sub(center).normalize(), out); pts.push(p); }
+    const tone = part === 'lip' ? [tones[0][0], tones[0][1], tones[0][0]] : tones[i % tones.length]; b.lock(pts, { center, color: tone[0], root: tone[1], tip: tone[2], width: w * (0.75 + ((i * 0.618) % 1) * 0.5), thick, n, seed: i * 3.7, profile: point, weight: follow() });
+  });
+}
+
 export function beard(c, o) {
   const { b, R } = c, s = c.at, base = { ...c.hair, ...(o.color && { color: o.color, root: o.color, tip: o.color }), thick: 0.34, n: 14, jitter: 0.003, profile: point }, kind = o.kind ?? 'full', L = o.length ?? 0.012, comb = (g, n, w) => b.comb(g, n, { ...base, width: w }, R);
   if (kind === 'full') for (const m of [-1, 1]) {

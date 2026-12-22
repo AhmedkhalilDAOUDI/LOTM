@@ -13,7 +13,7 @@ export const MALE_FRAME = {
 };
 const FINGERS = [['index', 0.0235, 0.066, 0.0070], ['middle', 0.0078, 0.073, 0.0072], ['ring', -0.0080, 0.068, 0.0068], ['pinky', -0.0225, 0.053, 0.0059]];
 
-function handFrame(F) {
+export function handFrame(F) {
   const w = V(...F.hand), D = V().subVectors(w, V(...F.fore)).normalize(); D.lerp(V(0.03, -1, 0.05), 0.5).normalize();
   const N = V(1, 0, -0.18); N.addScaledVector(D, -N.dot(D)).normalize(); const T = V().crossVectors(N, D).normalize(); if (T.z < 0) T.negate();
   const s = F.handScale; return { w, D, N, T, s, at: (l, f, n) => w.clone().addScaledVector(D, l * s).addScaledVector(T, f * s).addScaledVector(N, n * s) };

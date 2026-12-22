@@ -57,7 +57,7 @@ export function buildHead(b, H, f, look) {
   }, {
     wrap: true, center: c.clone().add(H), kind: KIND.skin, rough: 0.68, weight: head,
     // Face normals follow a simple egg shape, so light falls in one clean sweep instead of modelling every bump.
-    softFrom: V(0, -0.006, -0.034).add(H), soft: (v, p) => 0.86 * smooth(-0.012, 0.030, p.z - H.z) * smooth(-0.086 - 0.0035 * f.jaw, -0.068, p.y - H.y),
+    softFrom: V(0, -0.006, -0.034).add(H), soft: (v, p) => (b.fine ? 0.64 : 0.86) * smooth(-0.012, 0.030, p.z - H.z) * smooth(-0.086 - 0.0035 * f.jaw, -0.068, p.y - H.y),
     color: (u, v, p) => {
       const q = p.clone().sub(H), az = (Math.atan2(q.x, q.z) * 180) / Math.PI, el = (Math.atan2(q.y - 0.018, Math.hypot(q.x, q.z + 0.006)) * 180) / Math.PI;
       const t = smooth(-2.5, 2.5, el - line(Math.abs(az), az)); return C(look.skin).clone().lerp(C(look.scalp), t);

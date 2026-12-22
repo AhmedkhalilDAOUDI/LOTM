@@ -81,11 +81,13 @@ const FADE = 'gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 40.); if (uMirror >
 // Adds the light grid to any standard material (characters use this with their own shader left intact).
 export function lit(m, floor = 0.0) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); wire(s, floor, true); }; m.customProgramCacheKey = () => (key ? key() : '') + 'night6' + floor; return m;
+  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); wire(s, floor, true); }; m.customProgramCacheKey = () => (key ? key() : '') + 'night7' + floor; return m;
 }
 function wire(s, floor, soft = false) {
   Object.assign(s.uniforms, night); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GRID}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIT(floor.toFixed(2), soft)}`).replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${FADE}`);
+  // The lens takes locks of hair for creases and speckles them, so skin and hair, which carry baked shading, opt out through alpha.
+  if (s.fragmentShader.includes('gKind')) s.fragmentShader = s.fragmentShader.replace(FADE, `${FADE}if (gKind > .5 && gKind < 2.5) gl_FragColor.a = 0.;\n`);
 }
 
 const CITY_PARS = /* glsl */`

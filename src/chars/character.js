@@ -2,21 +2,25 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, smooth, TAU } from './build.js';
 import { characterMaterial } from './material.js';
+import { handFrame } from './body.js';
+import { FINGERS, RATE, JOINTS } from './fingers.js';
+
+export const FINE = new Set(['audrey', 'server']); // who has the finer hair, skin and hands so far
 
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v0 = V(), v1 = V(), v2 = V(), v3 = V(), v4 = V();
-const cache = new Map();
+const cache = new Map(), DIGITS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 
 export class Character {
-  constructor(def, quality = 1) {
-    const key = def.build.name + def.id + quality;
-    if (!cache.has(key)) { const r = def.build(quality); r.builder.bakeAO(); cache.set(key, { ...r, geometry: r.builder.geometry() }); }
+  constructor(def, quality = 1, fine = FINE.has(def.id)) {
+    const key = def.build.name + def.id + quality + (fine ? 'fine' : '');
+    if (!cache.has(key)) { const r = def.build(quality, fine); r.builder.bakeAO(); cache.set(key, { ...r, geometry: r.builder.geometry() }); }
     const { builder, geometry, frame, look } = cache.get(key), list = builder.bones;
     this.frame = frame; this.girth = frame.girth ?? 1; this.carry = frame.carry; this.grip = frame.grip ?? []; this.style = { stride: 1, sway: 1, arms: 1, ...def.style };
     this.bones = list.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.copy(b.p); if (b.parent >= 0) o.position.sub(list[b.parent].p); return o; });
     list.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); });
     this.b = Object.fromEntries(this.bones.map((o) => [o.name, o])); this.rest = Object.fromEntries(list.map((b) => [b.name, b.p]));
-    this.material = characterMaterial(look); this.u = this.material.userData.uniforms;
+    this.material = characterMaterial(look, fine, [frame.H[0], frame.H[1] + 0.018, frame.H[2] - 0.006]); this.u = this.material.userData.uniforms;
     this.mesh = new THREE.SkinnedMesh(geometry, this.material); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.root = new THREE.Group(); this.root.add(this.mesh); this.mesh.add(this.bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones));
     this.headOffset = this.rest.head.clone().sub(V(...frame.H));
@@ -25,6 +29,7 @@ export class Character {
       const aim = rest.clone().normalize(); if (!s.hang) aim.y += s.gravity / s.stiffness; // aim is pre-compensated so cloth hangs in its sculpted shape at rest
       return { bone: this.bones[i], rest, aim, len: rest.length(), tail: V(), prev: V(), q: new THREE.Quaternion() };
     }) }));
+    if (fine) { const h = handFrame({ hand: this.rest.L_hand.toArray(), fore: this.rest.L_fore.toArray(), handScale: 1 }); this.palm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h.D, h.T, h.N.clone().negate())); this.fidget = { name: 'Fidget', side: 'L_', t: -4 - Math.random() * 6 }; }
     this.time = Math.random() * 20; this.phase = 0; this.speed = 0; this.run = 0; this.blinkAt = 1; this.blink = 0; this.gaze = V(); this.gazeTo = V(); this.gazeAt = 0; this.lookYaw = 0; this.lookPitch = 0;
     this.gesture = { name: 'idle', w: { talk: 0, think: 0, greet: 0 }, t: 0, greetT: 9 }; this.mood = { smile: 0.35, squint: 0, anger: 0, raise: 0 }; this.moodNow = { ...this.mood }; this.talk = 0; this.acc = 0; this.warm = false;
   }
@@ -85,7 +90,7 @@ export class Character {
       this.rot(side + 'arm', -swing - move * run * 0.05 + 0.03 * Math.sin(t * 0.7 + sg), 0, sg * ((this.style.hang ?? -0.02) + run * 0.10));
       this.rot(side + 'fore', -0.14 - move * lerp(0.12 + 0.16 * Math.max(sw, 0), 1.35, run), -sg * run * 0.35, -sg * run * 0.12); this.rot(side + 'hand', -0.04, 0, -sg * 0.04);
       const curl = this.grip.includes(side) ? 1.15 : this.carry && sg > 0 ? 0.55 : 0.10 + run * 0.75; for (const [i, f] of ['index', 'middle', 'ring', 'pinky'].entries()) for (const k of ['1', '2']) this.rot(side + f + k, 0, 0, -sg * (curl * (1 + i * 0.16) + 0.02 * Math.sin(t * 0.9 + i)));
-      this.rot(side + 'thumb1', 0, 0, -sg * run * 0.3); this.rot(side + 'thumb2', 0, 0, -sg * run * 0.4);
+      this.rot(side + 'thumb1', 0, 0, -sg * run * 0.3); this.rot(side + 'thumb2', 0, 0, -sg * run * 0.4); if (this.palm) this.fingers(side, dt);
     }
     // --- gestures blend over the base pose through arm IK (targets in chest space, clavicle removed)
     const arm = (sg, target, elbow, w, hand) => {
@@ -102,13 +107,28 @@ export class Character {
     if (g.think > 0) {
       arm(-1, at(-0.030, rest.head.y - 0.075, 0.118), V(-0.8, -1, 0.1), g.think, [-0.2, 0.3, -0.5]);
       if (!busy) arm(1, at(-0.055, sh.y - 0.235 * k, 0.165), V(0.9, -0.7, -0.4), g.think, [0, -0.1, -0.5]);
-      for (const f of ['middle', 'ring', 'pinky']) for (const n of ['1', '2']) { const bb = b['R_' + f + n]; q0.setFromAxisAngle(Z, 0.9); bb.quaternion.slerp(q0, g.think); }
+      if (!this.palm) for (const f of ['middle', 'ring', 'pinky']) for (const n of ['1', '2']) { const bb = b['R_' + f + n]; q0.setFromAxisAngle(Z, 0.9); bb.quaternion.slerp(q0, g.think); }
     }
     if (g.greet > 0) { const e = this.style.greet ?? 'skirt', w = g.greet * smooth(0, 0.5, this.gesture.greetT) * smooth(2.7, 2.1, this.gesture.greetT);
       if (e === 'hat') { const up = Math.sin(Math.PI * clamp((this.gesture.greetT - 0.4) / 1.8)); arm(-1, at(-0.140, rest.head.y + 0.165 + 0.02 * up, 0.105), V(-1, -0.25, 0.1), w, [-0.3, 0.2, -0.3]); }
       else if (e === 'chest') arm(-1, at(0.030, sh.y - 0.095, 0.165 * this.girth), V(-0.9, -0.8, -0.1), w, [0, 0, -0.5]);
       else { arm(-1, at(-0.055, sh.y - 0.10, 0.150), V(-0.9, -0.8, -0.1), w, [0, 0, -0.5]); if (!busy) arm(1, at(0.26, rest.hips.y - 0.02, 0.09), V(0.9, 0, -0.6), w, [0, 0, 0.2]); } }
     if (held) arm(1, this.carry.at.clone().sub(ch), V(0.8, -0.9, -0.5), 1, this.carry.hand);
+  }
+
+  // Recorded finger motion, layered: breathing rest, a stray fidget, then whatever the hand is doing.
+  fingers(side, dt) {
+    const g = this.gesture.w, t = this.time, f = this.fidget, right = side === 'R_', still = clamp(1 - this.speed * 2) * (1 - g.talk) * (1 - g.think) * (1 - g.greet), layers = [['Rest', t + (right ? 1.7 : 0), 1]];
+    const hold = this.grip.includes(side) ? 1 : this.carry && !right ? 0.4 : 0;
+    if (side === f.side) { f.t += dt; const end = FINGERS[f.name].frames / RATE; if (f.t > end) { f.name = ['Fidget', 'Stretch', 'Ripple'][Math.floor(Math.random() * 3)]; f.side = Math.random() < 0.5 ? 'L_' : 'R_'; f.t = -5 - Math.random() * 11; } else if (f.t > 0) layers.push([f.name, f.t, still * smooth(0, 0.4, f.t) * smooth(end, end - 0.4, f.t)]); }
+    if (g.talk > 0.01) layers.push([right ? 'Gather' : 'Easy', t * 0.9 + (right ? 0.8 : 0), g.talk]);
+    if (g.greet > 0.01) layers.push([right && this.style.greet !== 'chest' ? 'Pinch' : 'Rest', t, g.greet * 0.8]);
+    if (g.think > 0.01 && right) layers.push(['Point', 0, g.think * 0.85]);
+    if (this.run > 0.01) layers.push(['Resolve', 0, this.run * 0.8]); if (hold) layers.push(['Handle', 0, hold]);
+    for (let j = 0; j < JOINTS; j++) {
+      layers.forEach(([name, at, w], i) => { const c = FINGERS[name], x = (((at * RATE) % c.frames) + c.frames) % c.frames, k = Math.floor(x); q0.fromArray(c.data, (k * JOINTS + j) * 4); q1.fromArray(c.data, (((k + 1) % c.frames) * JOINTS + j) * 4); q0.slerp(q1, x - k); if (i) q2.slerp(q0, w); else q2.copy(q0); });
+      q0.copy(this.palm).multiply(q2).multiply(q1.copy(this.palm).invert()).normalize(); if (right) q0.set(q0.x, -q0.y, -q0.z, q0.w); this.b[side + DIGITS[j >> 1] + ((j & 1) + 1)].quaternion.copy(q0);
+    }
   }
 
   face(dt, look, camera) {
