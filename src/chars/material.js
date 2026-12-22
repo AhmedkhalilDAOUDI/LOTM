@@ -128,7 +128,7 @@ export function characterMaterial(look, fine = false, skull = [0, 1.58, 0]) {
   };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 1 });
   m.userData.uniforms = u;
-  m.customProgramCacheKey = () => 'character-v13' + (fine ? 'fine' : '');
+  m.customProgramCacheKey = () => 'character-v14' + (fine ? 'fine' : '');
   if (fine) m.defines = { ...m.defines, FINE: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -194,6 +194,7 @@ export function characterMaterial(look, fine = false, skull = [0, 1.58, 0]) {
         if ( gKind == 1. ) { reflectedLight.directDiffuse = min( reflectedLight.directDiffuse, diffuseColor.rgb * .80 ); reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .06 ) ); } // unshadowed back lights must not burn out skin
         if ( gKind == 2. ) reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( .16 ) );
         #ifdef FINE
+        if ( gKind == 2. ) reflectedLight.directSpecular *= .45 * mix( vec3( .3 ), diffuseColor.rgb / max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, .001 ) ), .7 ); // a white sheen greys the crown
         if ( gKind == 2. && vM.z > .015 ) {
           float hx = vM.y * 2. - 1., seed = vM.z - .5, t = vU.y, rise = normalize( vB - uSkull ).y, side = smoothstep( .26, .74, saturate( dot( normal, normalize( vViewPosition ) ) ) );
           float edge = smoothstep( .59, .94, abs( hx ) ), y = t - .42 + .28 * seed, ridge = blade( hx, .16 * y, .64 + .29 * seed, .049, .056 );

@@ -1,6 +1,7 @@
 import { V, C, KIND, TAU, Builder, clamp, lerp, smooth, table, mix, rng, spline } from './build.js';
 import { FEMALE, buildHead, buildNeck } from './head.js';
 import { FEMALE_FRAME as F, skeleton, buildHand, buildBoot, shell, sleeve, stud, bow, cord, skirtBones, hairChain } from './body.js';
+import { fineLocks } from './hair.js';
 
 const INK = '#36353d', PLUM = '#454155', BLOUSE = '#453f55', LILAC = '#7b6a9f', LILAC_DK = '#54457a', LILAC_LT = '#9484bd', CORD = '#8d7cba', GOLD = '#b99a5e';
 
@@ -12,8 +13,8 @@ export const look = {
 
 const HAIR = { color: '#3b3450', root: '#292437', tip: '#4d4467' };
 
-export function build(q = 1) {
-  const b = new Builder(q), R = rng(11), rig = skeleton(b, F), H = V(...F.H), HEAD = b.index.head;
+export function build(q = 1, fine = true) {
+  const b = Object.assign(new Builder(q), { fine }), R = rng(11), rig = skeleton(b, F), H = V(...F.H), HEAD = b.index.head;
   const torsoT = table([[1.195, 0.092, 0.074, 0.070], [1.225, 0.088, 0.072, 0.068], [1.265, 0.096, 0.088, 0.068], [1.305, 0.107, 0.107, 0.071], [1.340, 0.114, 0.108, 0.075], [1.375, 0.121, 0.090, 0.077], [1.402, 0.114, 0.068, 0.070], [1.424, 0.078, 0.050, 0.058], [1.440, 0.049, 0.042, 0.052], [1.455, 0.040, 0.038, 0.045], [1.482, 0.0375, 0.037, 0.042]]);
   const T0 = shell((y) => { const r = torsoT(y); return [r[0], r[1], r[2], lerp(0, -0.012, smooth(1.38, 1.47, y))]; }, 2.2);
   const bust = (phi, y) => { const a = Math.abs(phi); return 0.010 * Math.exp(-(((a - 0.52) / 0.36) ** 2) - (((y - 1.318) / 0.034) ** 2)) - 0.006 * Math.exp(-((a / 0.22) ** 2) - (((y - 1.322) / 0.03) ** 2)); };
@@ -157,5 +158,6 @@ export function build(q = 1) {
     b.tube([rim(-Math.PI - 0.25), h(0.0070, 0.0062, zG + 0.002), h(0, 0.0072, zG + 0.0028)], 0.0007, { n: 8, sides: 5, ...wire });
     b.tube([rim(0.25), h(0.0585, 0.0050, 0.062), h(0.0705, 0.0035, 0.020), h(0.0735, -0.001, -0.014), h(0.0700, -0.018, -0.026)], 0.0007, { n: 20, sides: 5, ...wire });
   });
+  if (fine) fineLocks(b, 'cattleya', F.H, [HAIR.color, HAIR.root, HAIR.tip]);
   return { builder: b, frame: F, look, height: 1.72 };
 }

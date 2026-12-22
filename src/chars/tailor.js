@@ -2,7 +2,6 @@
 import { V, C, KIND, TAU, Builder, clamp, lerp, smooth, table, mix, rng, spline } from './build.js';
 import { FEMALE, MALE, buildHead, buildNeck } from './head.js';
 import { hair, beard, fineLocks } from './hair.js';
-import { STRANDS } from './strands.js';
 import { FEMALE_FRAME, MALE_FRAME, skeleton, buildHand, buildBoot, shell, sleeve, stud, bow, cord, skirtBones, hairChain } from './body.js';
 
 const SEX = {
@@ -34,11 +33,11 @@ function face(s) {
 
 export function person(s) {
   const look = face(s);
-  return (q = 1, fine = false) => {
+  return (q = 1, fine = true) => {
     const P = SEX[s.sex], F = P.F, b = Object.assign(new Builder(q), { fine }), rig = skeleton(b, F), H = V(...F.H), tt = table(P.torso), top = P.top, belly = s.belly ?? 0;
     const T0 = shell((y) => { const r = tt(y), k = belly * Math.exp(-(((y - P.waist - 0.03) / 0.13) ** 2)); return [r[0] + k * 0.6, r[1] + k * 1.5, r[2] + k * 0.15, lerp(0, -0.011, smooth(top - 0.07, top + 0.01, y))]; }, P.square);
     const bust = (p, y) => { const a = Math.abs(p); return s.sex === 'm' ? 0 : 0.010 * Math.exp(-(((a - 0.52) / 0.36) ** 2) - (((y - 1.318) / 0.034) ** 2)) - 0.006 * Math.exp(-((a / 0.22) ** 2) - (((y - 1.322) / 0.03) ** 2)); };
-    const c = { s, P, F, b, rig, H, look, R: rng(s.seed ?? 7), I: b.index, HEAD: b.index.head, wT: rig.shoulder, line: s.hairline ?? 0, T: (p, y, off = 0) => T0(p, y, off + bust(norm(p), y)), y: (t) => lerp(P.waist, top, t), f: s.sex === 'f', hold: null, grip: [], strands: fine ? STRANDS[s.id] : null };
+    const c = { s, P, F, b, rig, H, look, R: rng(s.seed ?? 7), I: b.index, HEAD: b.index.head, wT: rig.shoulder, line: s.hairline ?? 0, T: (p, y, off = 0) => T0(p, y, off + bust(norm(p), y)), y: (t) => lerp(P.waist, top, t), f: s.sex === 'f', hold: null, grip: [] };
     if (!s.headless) {
       buildNeck(b, H, H.y - 0.002, P.neckY, P.neckR, look, rig.torso); c.hair0 = b.pos.length / 3;
       c.head = buildHead(b, H, { ...P.head, ...s.face }, look); if (s.bald) dome(b, c.hair0, H); c.at = c.head.S; c.h = (x, y, z) => V(x, y, z).add(H);
@@ -46,7 +45,7 @@ export function person(s) {
     }
     for (const [part, o] of s.wear) PARTS[part](c, o ?? {});
     const frame = resize(c);
-    if (c.strands) { b.overlay = b.pos.length / 3; const h = V(...frame.H), k = s.hair ?? [look.scalp, look.scalp, look.scalp]; fineLocks(b, h, h.clone().add(V(0, 0.018, -0.006)), [[k[0], k[1], k[2]], [tint(k[0], 0.10), k[0], k[2]], [k[0], k[0], k[0]]], c.strands); }
+    if (fine) fineLocks(b, s.id, frame.H, s.hair ?? [look.scalp, look.scalp, look.scalp]);
     return { builder: b, frame, look };
   };
 }

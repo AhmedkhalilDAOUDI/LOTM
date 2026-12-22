@@ -11,8 +11,8 @@ export const look = {
 };
 const HAIR = { color: '#6a4a34', root: '#3d2a1f', tip: '#8d6647' };
 
-export function build(q = 1) {
-  const b = new Builder(q), R = rng(5), rig = skeleton(b, F), H = V(...F.H), HEAD = b.index.head, I = b.index, wrapPhi = (u) => (u - 0.5) * TAU;
+export function build(q = 1, fine = true) {
+  const b = Object.assign(new Builder(q), { fine }), R = rng(5), rig = skeleton(b, F), H = V(...F.H), HEAD = b.index.head, I = b.index, wrapPhi = (u) => (u - 0.5) * TAU;
   const wT = rig.shoulder, gold = { color: BRASS, kind: KIND.hard, rough: 0.34, metal: 0.85 };
   // Torso: broad shoulders, fitted waist
   const torsoT = table([[0.96, 0.150, 0.104, 0.112], [1.06, 0.139, 0.098, 0.096], [1.14, 0.134, 0.098, 0.088], [1.24, 0.140, 0.108, 0.094], [1.34, 0.153, 0.114, 0.102], [1.40, 0.158, 0.106, 0.100], [1.445, 0.148, 0.085, 0.088], [1.475, 0.108, 0.064, 0.074], [1.495, 0.068, 0.054, 0.062], [1.512, 0.054, 0.050, 0.056], [1.545, 0.050, 0.047, 0.052]]);

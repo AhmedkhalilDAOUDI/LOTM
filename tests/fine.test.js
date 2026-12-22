@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { Triangle, Vector3 } from 'three';
 import { CAST } from '../src/chars/cast.js';
-import { Character, FINE } from '../src/chars/character.js';
+import { Character } from '../src/chars/character.js';
 import { FINGERS, JOINTS } from '../src/chars/fingers.js';
 import { STRANDS } from '../src/chars/strands.js';
 
@@ -18,12 +18,25 @@ test('finger recordings are whole, and every one a hand asks for exists', () => 
 
 test('fingers never jump through any action', () => {
   const look = new Vector3(0, 1.5, 5), last = {};
-  for (const id of FINE) { const c = new Character(CAST[id], 0.45); let worst = 0;
+  for (const id of ['audrey', 'server', 'investigator', 'cattleya', 'emlyn', 'xio']) { const c = new Character(CAST[id], 0.45); let worst = 0;
     for (const [act, speed] of [['idle', 0], ['talk', 0], ['think', 0], ['greet', 0], ['idle', 1.25], ['idle', 3.6], ['idle', 0]]) { c.play(act); for (let i = 0; i < 400; i++) { c.update(1 / 60, { look, speed }); for (const s of ['L_', 'R_']) for (const f of ['index', 'pinky', 'thumb']) { const q = c.b[s + f + '2'].quaternion, k = s + f; if (last[k]) worst = Math.max(worst, last[k].angleTo(q)); (last[k] ??= q.clone()).copy(q); } } }
     assert.ok(worst < 0.35, `${id}: a finger turned ${(worst * 57.3).toFixed(0)} degrees in one frame`); for (const k in last) delete last[k];
   }
 });
 
-test('fine locks belong to real people and stay on their heads', () => {
-  for (const [id, o] of Object.entries(STRANDS)) { assert.ok(CAST[id] && FINE.has(id), id); for (const list of Object.values(o)) for (const a of list) { assert.ok(a.length === 24 || a.length === 36); for (let i = 0; i < a.length; i += 3) assert.ok(Math.abs(a[i]) < 1600 && a[i + 1] < 2000 && a[i + 1] > -6000 && Math.abs(a[i + 2]) < 2600, `${id}: point ${a.slice(i, i + 3)}`); } }
+test('fine locks belong to real people and lie on their own hair', () => {
+  const tri = new Triangle(), p = new Vector3(), q = new Vector3();
+  for (const [id, o] of Object.entries(STRANDS)) {
+    assert.ok(CAST[id], id); const { builder: b, frame } = CAST[id].build(0.62, false), at = (v, i) => v.fromArray(b.pos, i * 3), head = new Vector3(...frame.H), hair = []; let worst = 0;
+    for (let i = 0; i < b.idx.length; i += 3) if (b.mat[b.idx[i] * 4] === 2) hair.push(i);
+    for (const list of Object.values(o)) for (const a of list) {
+      assert.ok(a.length === 24 || a.length === 36);
+      for (const k of [0, a.length / 2, a.length - 3]) { // both ends and the middle
+        p.fromArray(a, k).multiplyScalar(1e-4).add(head); let low = 9;
+        for (const i of hair) if (at(tri.a, b.idx[i]).distanceToSquared(p) < 0.0225) { at(tri.b, b.idx[i + 1]); at(tri.c, b.idx[i + 2]); low = Math.min(low, tri.closestPointToPoint(p, q).distanceTo(p)); }
+        worst = Math.max(worst, low);
+      }
+    }
+    assert.ok(worst < 0.015, `${id}: a strand floats ${(worst * 1000).toFixed(1)} mm off the hair`);
+  }
 });

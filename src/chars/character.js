@@ -5,14 +5,12 @@ import { characterMaterial } from './material.js';
 import { handFrame } from './body.js';
 import { FINGERS, RATE, JOINTS } from './fingers.js';
 
-export const FINE = new Set(['audrey', 'server']); // who has the finer hair, skin and hands so far
-
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v0 = V(), v1 = V(), v2 = V(), v3 = V(), v4 = V();
 const cache = new Map(), DIGITS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 
 export class Character {
-  constructor(def, quality = 1, fine = FINE.has(def.id)) {
+  constructor(def, quality = 1, fine = true) {
     const key = def.build.name + def.id + quality + (fine ? 'fine' : '');
     if (!cache.has(key)) { const r = def.build(quality, fine); r.builder.bakeAO(); cache.set(key, { ...r, geometry: r.builder.geometry() }); }
     const { builder, geometry, frame, look } = cache.get(key), list = builder.bones;
@@ -127,7 +125,8 @@ export class Character {
     if (this.run > 0.01) layers.push(['Resolve', 0, this.run * 0.8]); if (hold) layers.push(['Handle', 0, hold]);
     for (let j = 0; j < JOINTS; j++) {
       layers.forEach(([name, at, w], i) => { const c = FINGERS[name], x = (((at * RATE) % c.frames) + c.frames) % c.frames, k = Math.floor(x); q0.fromArray(c.data, (k * JOINTS + j) * 4); q1.fromArray(c.data, (((k + 1) % c.frames) * JOINTS + j) * 4); q0.slerp(q1, x - k); if (i) q2.slerp(q0, w); else q2.copy(q0); });
-      q0.copy(this.palm).multiply(q2).multiply(q1.copy(this.palm).invert()).normalize(); if (right) q0.set(q0.x, -q0.y, -q0.z, q0.w); this.b[side + DIGITS[j >> 1] + ((j & 1) + 1)].quaternion.copy(q0);
+      q0.copy(this.palm).multiply(q2).multiply(q1.copy(this.palm).invert()).normalize(); if (right) q0.set(q0.x, -q0.y, -q0.z, q0.w); const n = side + DIGITS[j >> 1] + ((j & 1) + 1), was = (this.was ??= {})[n] ??= q0.clone(); // a new gesture starts at full speed, so the fingers ease after it
+      this.b[n].quaternion.copy(was.slerp(q0, 1 - Math.exp(-14 * dt)));
     }
   }
 

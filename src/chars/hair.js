@@ -1,6 +1,7 @@
 // Hair and beards. Azimuth 0 = front, + = the character's left; elevation and offset are measured from the skull.
-import { V, KIND, TAU, Builder, lerp, smooth, spline, clamp } from './build.js';
+import { V, KIND, TAU, Builder, lerp, smooth, spline, clamp, C } from './build.js';
 import { hairChain } from './body.js';
+import { STRANDS } from './strands.js';
 
 const taper = (a, b) => (v) => lerp(0.10, 1, smooth(0, 0.18, v)) * lerp(1, b, smooth(a, 1, v));
 const blade = (v) => lerp(0.10, 1, smooth(0, 0.18, v)) * Math.pow(1 - Math.pow(v, 7), 0.9); // stays full until the very end
@@ -20,6 +21,7 @@ export function hair(c, o) {
       [s(92, 32, 0.004), s(99, 14, 0.013), s(104, -6, 0.014), s(110, -24, 0.016), ...end(110, 0.070, -0.030)]], 34, 0.028, { jitter: j });
     comb([[s(-94, 42, 0.004), s(-104, 26, 0.017), s(-114, 8, 0.022), s(-122, -12, 0.024)], [s(180, 46, 0.004), s(177, 26, 0.022), s(174, 4, 0.025), s(177, -22, 0.026)], [s(94, 42, 0.004), s(104, 26, 0.017), s(114, 8, 0.022), s(122, -12, 0.024)]], 22, 0.026, { jitter: j });
     if (!o.bald) comb([[s(-88, 82, 0.012), s(-96, 60, 0.020 + lift), s(-104, 40, 0.022 + lift), s(-108, 22, 0.018)], [s(180, 84, 0.012), s(180, 62, 0.023 + lift), s(180, 42, 0.025 + lift), s(180, 24, 0.021)], [s(88, 82, 0.012), s(96, 60, 0.020 + lift), s(104, 40, 0.022 + lift), s(108, 22, 0.018)]], 24, 0.034, { jitter: j });
+    if (!o.bald) b.ellipsoid(s(0, 90, 0.009), V(0.013, 0.006, 0.013), { nu: 14, nv: 8, kind: KIND.hair, rough: 0.6, color: c.hair.root, weight: HEAD, ext: () => V(0, 0, 1) }); // closes the ring the crown locks leave
     both((m) => comb([[s(m * 60, 38, 0.004), s(m * 70, 25, 0.013), s(m * 79, 9, 0.012), s(m * 84, d ? -26 : -12, 0.010)], [s(m * 80, 36, 0.004), s(m * 86, 24, 0.014), s(m * 90, 12, 0.015), s(m * 97, d ? -28 : 0, 0.016)]], 6, 0.022));
   } else { // long hair: combed from the crown to the nape, then loose, bobbed or pinned up
     const up = style === 'bun', bob = style === 'bob', y1 = up ? 0 : bob ? -0.092 : -0.110, flick = bob ? 0.012 + mess * 0.012 : 0;
@@ -70,13 +72,15 @@ export function hair(c, o) {
   }
 }
 
-// Fine locks lie over the sculpted hair and move with whatever part of it is nearest.
-export function fineLocks(b, H, center, tones, strands) {
+// Fine locks lie over the sculpted hair and move with whatever part of it is nearest. Call last, once the figure has its final size.
+export function fineLocks(b, id, head, [color, root, tip]) {
+  const strands = STRANDS[id]; if (!strands) return; b.overlay = b.pos.length / 3;
+  const H = V(...head), center = H.clone().add(V(0, 0.018, -0.006)), tones = [[color, root, tip], ['#' + C(color).clone().multiplyScalar(1.3).getHexString(), color, tip], [color, color, color]];
   const near = []; for (let i = 0; i < b.pos.length / 3; i += 3) if (b.mat[i * 4] === KIND.hair) near.push(i); const P = b.pos.slice(), si = b.si.slice(), sw = b.sw.slice();
   const follow = () => { const seen = new Map(); return (p, u, v) => { if (!seen.has(v)) { let best = 0, low = 1e9; for (const i of near) { const d = (P[i * 3] - p.x) ** 2 + (P[i * 3 + 1] - p.y) ** 2 + (P[i * 3 + 2] - p.z) ** 2; if (d < low) { low = d; best = i; } } seen.set(v, [0, 1, 2, 3].map((k) => [si[best * 4 + k], sw[best * 4 + k]]).filter((x) => x[1] > 0)); } return seen.get(v); }; };
-  for (const [part, w, thick, n, out] of [['head', 0.0034, 0.5, 14, 0], ['lip', 0.0015, 0.7, 8, 0.0004]]) (strands[part] ?? []).forEach((a, i) => {
+  for (const [part, w, thick, n, out] of [['head', 0.0034, 0.5, 14, 0], ['lip', 0.0015, 0.7, 8, 0.0004], ['beard', 0.0020, 0.6, 8, 0]]) (strands[part] ?? []).forEach((a, i) => {
     const pts = []; for (let k = 0; k < a.length; k += 3) { const p = V(a[k], a[k + 1], a[k + 2]).multiplyScalar(1e-4).add(H); p.addScaledVector(p.clone().sub(center).normalize(), out); pts.push(p); }
-    const tone = part === 'lip' ? [tones[0][0], tones[0][1], tones[0][0]] : tones[i % tones.length]; b.lock(pts, { center, color: tone[0], root: tone[1], tip: tone[2], width: w * (0.75 + ((i * 0.618) % 1) * 0.5), thick, n, seed: i * 3.7, profile: point, weight: follow() });
+    const tone = part !== 'head' ? [tones[0][0], tones[0][1], tones[0][0]] : tones[i % tones.length]; b.lock(pts, { center, color: tone[0], root: tone[1], tip: tone[2], width: w * (0.75 + ((i * 0.618) % 1) * 0.5), thick, n, seed: i * 3.7, profile: point, weight: follow() });
   });
 }
 
