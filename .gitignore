@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+.claude/
+# Old site's code and the character reference image: kept locally only
+reference/
