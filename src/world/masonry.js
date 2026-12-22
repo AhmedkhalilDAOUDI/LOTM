@@ -3,20 +3,20 @@ import { Kit, V, S, M, K, TAU, lerp, rng } from './kit.js';
 
 const TRIM = S('trim', '#d8cdb8'), IRON = S('iron', '#17181a'), DARK = S('trim', '#8d8577');
 export const CORNICE = [[0, 0], [0.05, 0], [0.05, 0.06], [0.10, 0.09], [0.13, 0.17], [0.22, 0.20], [0.30, 0.25], [0.30, 0.34], [0.34, 0.36], [0.34, 0.42], [0, 0.50]];
-const STRING = [[0, 0], [0.07, 0.02], [0.09, 0.09], [0.09, 0.15], [0, 0.20]], GSTRING = [[0, 0], [0.04, 0], [0.12, 0.10], [0.17, 0.12], [0.17, 0.20], [0, 0.42]], PLINTH = [[0.12, 0], [0.12, 0.62], [0.08, 0.70], [0, 0.76]];
+export const STRING = [[0, 0], [0.07, 0.02], [0.09, 0.09], [0.09, 0.15], [0, 0.20]], GSTRING = [[0, 0], [0.04, 0], [0.12, 0.10], [0.17, 0.12], [0.17, 0.20], [0, 0.42]], PLINTH = [[0.12, 0], [0.12, 0.62], [0.08, 0.70], [0, 0.76]];
 
-export function lantern(k, x, y, z, power = 3.4, range = 11, scale = 1) { // four-sided glazed head; y is its base
-  const s = scale, g = S('iron', '#ffb257', { k: K.glow, g: 0.62 }); k.box(x, y, z, 0.17 * s, 0.04 * s, 0.17 * s, IRON);
+export function lantern(k, x, y, z, power = 3.4, range = 11, scale = 1, glass = '#ffb257', color = undefined) { // four-sided glazed head; y is its base
+  const s = scale, g = S('iron', glass, { k: K.glow, g: 0.62 }); k.box(x, y, z, 0.17 * s, 0.04 * s, 0.17 * s, IRON);
   const a = 0.075 * s, b = 0.135 * s, h = 0.34 * s, c = (r, yy, i) => V(x + [-1, 1, 1, -1][i] * r, yy, z + [1, 1, -1, -1][i] * r); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.quad(c(a, y + 0.04 * s, i), c(a, y + 0.04 * s, j), c(b, y + h, j), c(b, y + h, i), g); k.tube([c(a * 1.06, y + 0.03 * s, i), c(b * 1.05, y + h, i)], 0.011 * s, 4, IRON); }
-  k.box(x, y + h, z, 0.33 * s, 0.03 * s, 0.33 * s, IRON); k.lathe(x, y + h + 0.03 * s, z, [[0.20 * s, 0], [0.13 * s, 0.09 * s], [0.07 * s, 0.12 * s], [0.07 * s, 0.17 * s], [0.09 * s, 0.18 * s], [0.02 * s, 0.24 * s], [0.025 * s, 0.28 * s], [0, 0.32 * s]], 8, IRON); if (power) k.lamp(x, y + 0.2 * s, z, power, undefined, range);
+  k.box(x, y + h, z, 0.33 * s, 0.03 * s, 0.33 * s, IRON); k.lathe(x, y + h + 0.03 * s, z, [[0.20 * s, 0], [0.13 * s, 0.09 * s], [0.07 * s, 0.12 * s], [0.07 * s, 0.17 * s], [0.09 * s, 0.18 * s], [0.02 * s, 0.24 * s], [0.025 * s, 0.28 * s], [0, 0.32 * s]], 8, IRON); if (power) k.lamp(x, y + 0.2 * s, z, power, color, range);
 }
 export function lampPost(k, x, y, z) {
   k.at(x, y, z, 0, () => { k.lathe(0, 0, 0, [[0.21, 0], [0.21, 0.12], [0.17, 0.16], [0.17, 0.46], [0.19, 0.50], [0.13, 0.58], [0.085, 0.72], [0.10, 0.76], [0.07, 0.82], [0.060, 1.5], [0.075, 1.53], [0.055, 1.58], [0.045, 2.75], [0.075, 2.80], [0.05, 2.86], [0.07, 2.98], [0.09, 3.02]], 12, IRON); k.tube([V(-0.32, 2.72, 0), V(0.32, 2.72, 0)], 0.016, 6, IRON); for (const s of [-1, 1]) k.lathe(s * 0.33, 2.69, 0, [[0, 0], [0.03, 0.03], [0, 0.06]], 6, IRON); lantern(k, 0, 3.0, 0, 5.2, 13, 1.35); k.block(-0.17, -0.17, 0.17, 0.17); });
 }
-function wallLamp(k, x, y, z = 0, power = 2.0) { k.tube([V(x, y, z), V(x, y + 0.16, z + 0.12), V(x, y + 0.17, z + 0.30), V(x, y + 0.06, z + 0.40)], 0.014, 6, IRON); k.box(x, y - 0.08, z + 0.015, 0.09, 0.2, 0.03, IRON); lantern(k, x, y - 0.30, z + 0.40, power, 8, 0.85); }
+export function wallLamp(k, x, y, z = 0, power = 2.0) { k.tube([V(x, y, z), V(x, y + 0.16, z + 0.12), V(x, y + 0.17, z + 0.30), V(x, y + 0.06, z + 0.40)], 0.014, 6, IRON); k.box(x, y - 0.08, z + 0.015, 0.09, 0.2, 0.03, IRON); lantern(k, x, y - 0.30, z + 0.40, power, 8, 0.85); }
 
 // A sash window complete with frame, bars, sill and head. `o` is the opening as given to bay().
-function sash(k, open, o, r, { trim = TRIM, paint = '#241f1b', lit = r() < 0.42, rows = 2, colsN = 2, top = 'lintel' } = {}) {
+export function sash(k, open, o, r, { trim = TRIM, paint = '#241f1b', lit = r() < 0.42, rows = 2, colsN = 2, top = 'lintel' } = {}) {
   const z = open.d, w = o.w, F = S('wood', paint), cx = (open.a + open.b) / 2, y = o.sill, H = o.h; const seed = Math.floor(r() * 255);
   k.pane(open.pane ?? { ...open, sill: y }, z + 0.02, { ...S('iron', '#000000', { k: K.window, seed, g: lit ? 0.42 + r() * 0.5 : 0 }), t: [Math.round((w / 1.2) * 255), Math.round(Math.min(1, H / 2.4) * 255), 0] });
   for (const x of [open.a + 0.035, open.b - 0.035]) k.box(x, y, z + 0.05, 0.07, H, 0.08, F); k.box(cx, y, z + 0.05, w, 0.07, 0.08, F); k.box(cx, y + H * 0.5 - 0.025, z + 0.06, w, 0.05, 0.08, F); if (o.head === 'flat' || !o.head) k.box(cx, y + H - 0.06, z + 0.05, w, 0.06, 0.08, F);
@@ -29,7 +29,7 @@ function sash(k, open, o, r, { trim = TRIM, paint = '#241f1b', lit = r() < 0.42,
   if (lit && r() < 0.35) { const c = V(cx, y + H * 0.45, 0.7); k.lamp(c.x, c.y, c.z, 0.28, [1, 0.60, 0.28], 5); }
 }
 
-function door(k, x0, x1, y0, y1, wall, r, { paint = '#1f3630', lit = true, step = true } = {}) {
+export function door(k, x0, x1, y0, y1, wall, r, { paint = '#1f3630', lit = true, step = true } = {}) {
   const w = 1.02, h = 2.18, cx = (x0 + x1) / 2, o = { cx, w, sill: y0 + 0.02, h: 2.72, head: 'seg' }, b = k.bay(x0, x1, y0, y1, o, wall, 0.34, TRIM), P = S('wood', paint), z = b.d;
   k.box(cx, y0, z + 0.03, w, h, 0.06, P); for (const [px, py, pw, ph] of [[-0.23, 0.22, 0.32, 0.66], [0.23, 0.22, 0.32, 0.66], [-0.23, 1.04, 0.32, 0.92], [0.23, 1.04, 0.32, 0.92]]) { k.box(cx + px, y0 + py, z + 0.065, pw, ph, 0.03, P, 0.012); } k.lathe(cx + 0.40, y0 + 1.02, z + 0.09, [[0, 0], [0.03, 0.03], [0, 0.06]], 8, S('iron', '#d9a648')); k.box(cx, y0 + h, z + 0.05, w, 0.07, 0.10, S('wood', '#d9cdb5'));
   k.pane({ ...b, sill: y0 + h + 0.07 }, z + 0.02, { ...S('iron', '#000', { k: K.window, seed: Math.floor(r() * 255), g: lit ? 0.75 : 0 }), t: [220, 60, 0] }); for (let i = 1; i < 4; i++) k.tube([V(cx, y0 + h + 0.07, z + 0.05), V(cx + (i - 2) * 0.36, y0 + h + 0.56, z + 0.05)], 0.012, 4, S('wood', '#d9cdb5'));
@@ -99,7 +99,8 @@ export function house(k, x, z, w, d, o) {
 export function viaduct(k, z, centres, { R = 4, spring = 3.55, depth = 4.2, pier = 2 } = {}) {
   const B = S('brick', '#c9b8a8'), B2 = S('brick', '#8f7a6d'), top = 9.15, zf = depth / 2;
   // Plain spans carry the line on into the murk, where only the outline shows.
-  k.use('far spans'); for (const x of [...Array.from({ length: 14 }, (_, i) => -70 - i * 10), ...Array.from({ length: 10 }, (_, i) => 70 + i * 10)]) k.at(x, 0, z, 0, () => { const N = 12, h = R + pier / 2, p = (i) => { const a = Math.PI - (i / N) * Math.PI; return [Math.cos(a) * R, spring + Math.sin(a) * R]; };
+  const far = []; for (let x = Math.min(...centres) - 10; x >= -200; x -= 10) far.push(x); for (let x = Math.max(...centres) + 10; x <= 160; x += 10) far.push(x);
+  k.use('far spans'); for (const x of far) k.at(x, 0, z, 0, () => { const N = 12, h = R + pier / 2, p = (i) => { const a = Math.PI - (i / N) * Math.PI; return [Math.cos(a) * R, spring + Math.sin(a) * R]; };
     for (const s of [0, Math.PI]) k.at(0, 0, 0, s, () => { for (const [a, b] of [[-h, -R], [R, h]]) k.quad(V(a, 0, zf), V(b, 0, zf), V(b, top, zf), V(a, top, zf), B); for (let i = 0; i < N; i++) { const [a, ya] = p(i), [b, yb] = p(i + 1); k.quad(V(a, ya, zf), V(b, yb, zf), V(b, top, zf), V(a, top, zf), B); } k.box(0, top - 0.05, zf + 0.12, h * 2, 0.4, 0.4, TRIM); k.box(0, top + 0.35, zf - 0.10, h * 2, 1.15, 0.3, B); });
     for (let i = 0; i < N; i++) { const [a, ya] = p(i), [b, yb] = p(i + 1); k.quad(V(b, yb, zf), V(a, ya, zf), V(a, ya, -zf), V(b, yb, -zf), B2); } for (const e of [-1, 1]) k.at(e * R, 0, 0, e < 0 ? Math.PI / 2 : -Math.PI / 2, () => k.quad(V(-zf, 0, 0), V(zf, 0, 0), V(zf, spring, 0), V(-zf, spring, 0), B)); });
   for (const x of centres) { k.use('arch ' + x); k.at(x, 0, z, 0, () => {
@@ -170,12 +171,17 @@ export function cathedral(k, x, z) {
 }
 
 // ---- The Cinderwater Night Mail: a locomotive and four lit carriages, nose towards +x, rails at y 0.
-export function nightMail(k) {
-  k.use('mail'); const B = S('iron', '#1c2b26'), F = S('iron', '#20201f'), BR = S('iron', '#c79a4d'), RD = S('wood', '#4c1b18'), CR = S('wood', '#c9b88f'), wheel = (x, z, r) => { k.ring(x, r, z, r - 0.05, 0.06, 20, F); k.lathe(x, r - 0.05, z, [[0.09, 0], [0.09, 0.1]], 8, F); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; k.tube([V(x, r, z), V(x + Math.cos(a) * r * 0.92, r + Math.sin(a) * r * 0.92, z)], 0.028, 4, F); } };
+export function nightMail(k) { k.use('mail'); engine(k); carriages(k); }
+const wheelAt = (k, F) => (x, z, r) => { k.ring(x, r, z, r - 0.05, 0.06, 20, F); k.lathe(x, r - 0.05, z, [[0.09, 0], [0.09, 0.1]], 8, F); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; k.tube([V(x, r, z), V(x + Math.cos(a) * r * 0.92, r + Math.sin(a) * r * 0.92, z)], 0.028, 4, F); } };
+export function engine(k) {
+  const B = S('iron', '#1c2b26'), F = S('iron', '#20201f'), BR = S('iron', '#c79a4d'), RD = S('wood', '#4c1b18'), wheel = wheelAt(k, F);
   const lie = (x0, prof, y, seg, s) => { for (let j = 1; j < prof.length; j++) { const [a, r0] = prof[j - 1], [b, r1] = prof[j]; for (let i = 0; i < seg; i++) { const q = (x, r, t) => V(x0 + x, y + Math.cos(t) * r, Math.sin(t) * r), t0 = (i / seg) * TAU, t1 = ((i + 1) / seg) * TAU; k.quad(q(a, r0, t0), q(b, r1, t0), q(b, r1, t1), q(a, r0, t1), s); } } };
   lie(-3.4, [[0, 0.72], [4.6, 0.72], [4.6, 0.78], [5.5, 0.78], [5.5, 0.74], [5.6, 0.2], [5.62, 0]], 1.85, 24, B); for (const x of [-2.6, -1.2, 0.1]) lie(x, [[0, 0.735], [0.08, 0.735]], 1.85, 24, BR); k.lathe(1.55, 2.5, 0, [[0.20, 0], [0.17, 0.2], [0.16, 0.85], [0.24, 0.98], [0.24, 1.05], [0.15, 1.05]], 16, F); k.lathe(-0.2, 2.5, 0, [[0.28, 0], [0.28, 0.25], [0.16, 0.45], [0, 0.5]], 16, BR); k.lathe(-1.8, 2.5, 0, [[0.16, 0], [0.16, 0.3], [0.06, 0.42], [0, 0.44]], 12, BR);
   k.box(-0.8, 0.95, 0, 7.4, 0.18, 2.1, F); k.box(2.95, 0.72, 0, 0.14, 0.42, 2.3, RD); for (const z of [-0.8, 0.8]) lie(3.0, [[0, 0.09], [0.3, 0.09], [0.3, 0.2], [0.36, 0.2], [0.36, 0]], 0.9, 10, F); k.box(-4.05, 1.1, 0, 1.5, 1.75, 2.2, B, 0.03); k.box(-4.15, 2.85, 0, 2.0, 0.10, 2.4, F, 0.03); for (const z of [-1.12, 1.12]) { k.box(-4.0, 1.9, z, 0.7, 0.62, 0.03, S('iron', '#ff8a2c', { k: K.glow, g: 0.3 })); for (const x of [-2.6, -1.0]) wheel(x, z * 0.78, 0.82); for (const x of [0.6, 1.7]) wheel(x, z * 0.78, 0.45); k.tube([V(-2.6, 0.7, z * 0.88), V(-1.0, 0.7, z * 0.88), V(1.0, 0.95, z * 0.88)], 0.045, 6, S('iron', '#aaa9a4')); }
   lantern(k, 2.85, 2.35, 0, 0, 1, 1.1); k.box(-6.4, 0.8, 0, 2.8, 1.5, 2.1, B, 0.03); k.box(-6.4, 2.25, 0, 2.5, 0.3, 1.8, S('gothic', '#1a1a1a')); for (const x of [-7.3, -5.5]) for (const z of [-0.86, 0.86]) wheel(x, z, 0.45);
+}
+function carriages(k) {
+  const F = S('iron', '#20201f'), BR = S('iron', '#c79a4d'), RD = S('wood', '#4c1b18'), CR = S('wood', '#c9b88f'), wheel = wheelAt(k, F);
   for (let c = 0; c < 4; c++) { const x = -12.6 - c * 9.3, L = 8.7; k.box(x, 0.75, 0, L, 0.2, 2.2, F); k.box(x, 0.95, 0, L, 1.05, 2.4, RD, 0.03); k.box(x, 2.0, 0, L, 0.98, 2.36, CR, 0.03); for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI, b = -Math.PI / 2 + ((i + 1) / 12) * Math.PI, q = (t, X) => V(X, 2.98 + Math.cos(t) * 0.42, Math.sin(t) * 1.26); k.quad(q(b, x - L / 2 - 0.1), q(b, x + L / 2 + 0.1), q(a, x + L / 2 + 0.1), q(a, x - L / 2 - 0.1), F); }
     for (const s of [0, Math.PI]) k.at(x, 0, 0, s, () => { for (let i = 0; i < 9; i++) { const X = -L / 2 + 0.6 + i * 0.93; k.quad(V(X - 0.3, 2.06, 1.2), V(X + 0.3, 2.06, 1.2), V(X + 0.3, 2.86, 1.2), V(X - 0.3, 2.86, 1.2), { ...S('iron', '#000', { k: K.window, seed: (i * 37 + c * 11) % 255, g: 0.9 }), t: [128, 85, 0] }, [[0, 0.5], [0.6, 0.5], [0.6, 1.3], [0, 1.3]]); for (const e of [-1, 1]) k.box(X + e * 0.33, 2.02, 1.2, 0.05, 0.9, 0.04, BR); } k.box(0, 1.94, 1.21, L, 0.05, 0.03, BR); k.sign(0, 1.38, 1.215, 3.6, 0.3, { text: 'CINDERWATER NIGHT MAIL', bg: '#3b1412' }); }); for (const w of [-3.2, -2.2, 2.2, 3.2]) for (const z of [-0.9, 0.9]) wheel(x + w, z, 0.42); }
 }

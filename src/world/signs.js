@@ -1,7 +1,8 @@
 // Paints the lettering for every board and bill the kit has asked for onto one shared sheet.
 import * as THREE from 'three';
+import { SHEET } from './kit.js';
 export function paintSigns(list) {
-  const c = document.createElement('canvas'); c.width = 4096; c.height = 2048; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 4096; c.height = SHEET; const g = c.getContext('2d');
   for (const s of list) {
     const { u, v, W, H } = s; g.save(); g.beginPath(); g.rect(u, v, W, H); g.clip(); g.translate(u, v);
     const bg = s.bg ?? '#16241f', ink = s.ink ?? '#e2b45e'; g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -21,5 +22,5 @@ export function paintSigns(list) {
     }
     g.restore();
   }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.onUpdate = () => { c.width = c.height = 0; }; return t; // the canvas is let go once the graphics card has it
 }

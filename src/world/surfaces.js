@@ -151,7 +151,8 @@ export function cityMaterial(ground = false) {
   };
   return m;
 }
-export function gridTextures({ rgb, dir }) {
+export function gridTextures({ rgb, dir, vol }) {
   const half = new Uint16Array(rgb.length); for (let i = 0; i < rgb.length; i++) half[i] = THREE.DataUtils.toHalfFloat(rgb[i]);
-  const mk = (d, t) => { const x = new THREE.Data3DTexture(d, ...VOL.n); Object.assign(x, { format: THREE.RGBAFormat, type: t, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true }); return x; }; night.tLamp.value = mk(half, THREE.HalfFloatType); night.tDir.value = mk(dir, THREE.UnsignedByteType);
+  const mk = (d, t) => { const x = new THREE.Data3DTexture(d, ...vol.n); Object.assign(x, { format: THREE.RGBAFormat, type: t, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true }); return x; }; return { lamp: mk(half, THREE.HalfFloatType), dir: mk(dir, THREE.UnsignedByteType), o: new THREE.Vector3(...vol.o), s: new THREE.Vector3(...vol.n).multiplyScalar(vol.s) };
 }
+export function lightWith(g) { night.tLamp.value = g.lamp; night.tDir.value = g.dir; night.uO.value.copy(g.o); night.uS.value.copy(g.s); }

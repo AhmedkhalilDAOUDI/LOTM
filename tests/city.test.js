@@ -1,19 +1,22 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { buildCity, walker, SPAWN, BOUNDS, groundY } from '../src/world/city.js';
-import { bake, VOL } from '../src/world/light.js';
+import { bake, VOL, VEIL } from '../src/world/light.js'; import { SHEET } from '../src/world/kit.js';
 const { kit, carve } = buildCity(), free = walker(kit.blocks);
-test('geometry is finite, faces outward consistently and stays within budget', () => { let v = 0, t = 0; for (const [n, c] of kit.chunks) { assert.ok(c.pos.every(Number.isFinite), n); assert.ok(c.nor.every(Number.isFinite), n + ' normals'); assert.ok(c.uv.every(Number.isFinite), n + ' uv'); v += c.pos.length / 3; t += c.idx.length / 3; } console.log('vertices', v, 'triangles', t, 'chunks', kit.chunks.size, 'lamps', kit.lamps.length); assert.ok(t < 1_600_000, 'triangles ' + t); });
-test('signs fit the sheet', () => { for (const s of kit.signs) assert.ok(s.v + s.H <= 2048 && s.u + s.W <= 4096, JSON.stringify(s)); });
+test('geometry is finite, faces outward consistently and stays within budget', () => { let v = 0, t = 0; for (const [n, c] of kit.chunks) { assert.ok(c.pos.every(Number.isFinite), n); assert.ok(c.nor.every(Number.isFinite), n + ' normals'); assert.ok(c.uv.every(Number.isFinite), n + ' uv'); v += c.pos.length / 3; t += c.idx.length / 3; } console.log('vertices', v, 'triangles', t, 'chunks', kit.chunks.size, 'lamps', kit.lamps.length); assert.ok(t < 1_200_000, 'triangles ' + t); });
+test('signs fit the sheet', () => { for (const s of kit.signs) assert.ok(s.v + s.H <= SHEET && s.u + s.W <= 4096, JSON.stringify(s)); });
 test('spawn reaches every part of the district on foot', () => {
-  const s = 0.25, key = (i, j) => i + ',' + j, seen = new Set(), q = [[Math.round(SPAWN[0] / s), Math.round(SPAWN[1] / s)]]; assert.ok(free(...SPAWN)); seen.add(key(...q[0]));
-  while (q.length) { const [i, j] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, k = key(I, J); if (!seen.has(k) && free(I * s, J * s)) { seen.add(k); q.push([I, J]); } } }
-  const reach = (x, z) => seen.has(key(Math.round(x / s), Math.round(z / s)));
-  for (const [n, x, z] of [['crossing west', -26, 12], ['crossing east', 20, 12], ['cathedral door', 0, -14], ['lantern row', -22, -5], ['quay', 24.3, -8], ['audrey', -7, -2.5], ['klein', -5.2, -10.8], ['xio', 5.7, -10.6], ['leonard', -2.4, 18.5], ['mara side', 24.3, 14]]) assert.ok(reach(x, z), n);
+  const s = 0.25, key = (i, j) => i + ',' + j, seen = new Set(), flood = (p) => { assert.ok(free(...p)); const q = [p.map((v) => Math.round(v / s))]; seen.add(key(...q[0])); while (q.length) { const [i, j] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, k = key(I, J); if (!seen.has(k) && free(I * s, J * s)) { seen.add(k); q.push([I, J]); } } } };
+  const reach = (x, z) => seen.has(key(Math.round(x / s), Math.round(z / s))); flood(SPAWN); assert.ok(!reach(180, 1), 'Low Veil is only reached by its stairs'); flood([180, 1.25]);
+  for (const [n, x, z] of [['crossing west', -26, 12], ['crossing east', 20, 12], ['cathedral door', 0, -14], ['lantern row', -22, -5], ['quay', 24.3, -8], ['audrey', -7, -2.5], ['klein', -5.2, -10.8], ['xio', 5.7, -10.6], ['leonard', -2.4, 18.5], ['mara side', 24.3, 14],
+    ['toll gate', -76.5, 12], ['market aisle east', -42, 1], ['market aisle west', -62.5, 1], ['market cross-walk', -52.5, 5], ['No. 12 step', -62.2, -11.8], ['No. 6 step', -46.7, -11], ['water board', -69.6, -7.8], ['infirmary door', -70.3, 0.6], ['arch to the yard', -40, 19], ['far arch to the yard', -60, 19], ['casting bay', -45.2, 34.6], ['receiving', -60, 39], ['water tower foot', -70, 32.5], ['pier end', 38.6, -1.6], ['stairs down', 31.18, -4],
+    ['stairs up', 180, 2.6], ['transfer office', 176.6, -8], ['flood station', 183.4, -10], ['archive', 180, -17], ['bell hall', 180, -23.4], ['behind the bell', 183.6, -27]]) assert.ok(reach(x, z), n);
   let stuck = 0, all = 0; for (let x = BOUNDS[0]; x < BOUNDS[2]; x += 0.5) for (let z = BOUNDS[1]; z < BOUNDS[3]; z += 0.5) if (free(x, z)) { all++; if (!reach(x, z)) stuck++; } assert.ok(stuck / all < 0.05, `${stuck} of ${all} open spots are cut off`);
 });
 test('light grid: lamps light the street, walls stop them, vaults are dark to the sky', () => {
   const t = performance.now(), g = bake(kit.solids, kit.lamps, carve); console.log('light solved in', Math.round(performance.now() - t), 'ms'); const at = (x, y, z) => { const [i, j, k] = [x, y, z].map((v, a) => Math.floor((v - VOL.o[a]) / VOL.s)), c = 4 * (i + VOL.n[0] * (j + VOL.n[1] * k)); return g.rgb.slice(c, c + 4); };
   assert.ok(g.rgb.every(Number.isFinite)); assert.ok(at(4.2, 1.2, 6.6)[0] > 0.15, 'lamp pool'); assert.ok(at(0, 3, 12)[3] > at(0, 3, 19)[3] * 1.5, 'vault shade'); assert.equal(at(-13.2, 1.2, -5.2)[0], 0, 'inside a house'); assert.ok(groundY(0, -12) > groundY(0, 0));
+  const v = bake(kit.solids, kit.lamps, carve, VEIL), sky = (g, V, x, y, z) => { const [i, j, k] = [x, y, z].map((q, a) => Math.floor((q - V.o[a]) / V.s)); return g.rgb[4 * (i + V.n[0] * (j + V.n[1] * k)) + 3]; };
+  for (const [n, x, z] of [['transfer office', 175.8, -8], ['flood station', 184, -10], ['archive', 180, -17.5], ['bell hall', 178, -24.5]]) assert.ok(sky(v, VEIL, x, 2.2, z) < 0.08, `it rains in the ${n}: ${sky(v, VEIL, x, 2.2, z)}`); assert.ok(sky(g, VOL, -47, 2.2, 1) < 0.1, 'it rains in the market ' + sky(g, VOL, -47, 2.2, 1));
 });
 test('planted feet stay put while a character crosses the ground', async () => {
   const { Character } = await import('../src/chars/character.js'), { CAST } = await import('../src/chars/cast.js');
@@ -32,4 +35,7 @@ test('every round a passer walks is clear of walls and stalls', async () => {
 });
 test('someone standing on the right is passed on the left', async () => {
   const { sidestep } = await import('../src/world/city.js'); assert.ok(sidestep({ x: 0, z: 0 }, 0, [{ x: -0.6, z: 1.2 }]) > 0); assert.ok(sidestep({ x: 0, z: 0 }, 0, [{ x: 0.6, z: 1.2 }]) < 0);
+});
+test('people block the way on their own level only', async () => {
+  const { clearOf } = await import('../src/world/city.js'), at = { x: 0, y: 0.32, z: 0 }; assert.ok(clearOf(at, 0, 0.5, [{ x: 0, y: 6.86, z: 1 }]), 'blocked by someone overhead'); assert.ok(!clearOf(at, 0, 0.5, [{ x: 0, y: 0.32, z: 1 }])); assert.ok(clearOf({ x: 0, y: 0, z: 0.6 }, 0, 0.5, [{ x: 0, y: 0, z: 1 }]), 'cannot step away');
 });

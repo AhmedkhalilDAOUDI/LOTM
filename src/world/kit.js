@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
+export const SHEET = 4096; // height of the lettering sheet, 4096 wide
 export const M = { brick: 0, ashlar: 1, setts: 2, flags: 3, slate: 4, wood: 5, trim: 6, iron: 7, plaster: 8, gothic: 9 };
 export const K = { surface: 0, window: 1, sign: 2, stained: 3, glow: 4, rose: 5, shop: 6, cloth: 7 };
 const col = new THREE.Color(), p = V(), n = V(), e1 = V(), e2 = V();
@@ -12,7 +13,7 @@ export function rng(seed) { let a = seed * 7919 + 17; return () => { a = (a + 0x
 export const HEAD = { flat: () => 0, seg: (t, w) => { const r = w * 0.9, h = w / 2; return Math.sqrt(r * r - h * h * t * t) - Math.sqrt(r * r - h * h); }, round: (t, w) => (w / 2) * Math.sqrt(Math.max(0, 1 - t * t)), point: (t, w) => { const a = w / 2 + (Math.abs(t) * w) / 2; return Math.sqrt(Math.max(0, w * w - a * a)); } };
 
 export class Kit {
-  constructor() { this.chunks = new Map(); this.m = new THREE.Matrix4(); this.solids = []; this.blocks = []; this.lamps = []; this.signs = []; this.pack = { x: 0, y: 0, h: 0 }; this.use('city'); }
+  constructor() { this.chunks = new Map(); this.m = new THREE.Matrix4(); this.solids = []; this.blocks = []; this.lamps = []; this.signs = []; this.pack = { y: 0 }; this.use('city'); }
   use(name) { if (!this.chunks.has(name)) this.chunks.set(name, { pos: [], nor: [], uv: [], tint: [], mat: [], idx: [] }); this.c = this.chunks.get(name); return this; }
   at(x, y, z, ry, fn) { const keep = this.m.clone(); this.m.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); this.m.copy(keep); }
   world(x, y, z) { return V(x, y, z).applyMatrix4(this.m); }
@@ -101,8 +102,8 @@ export class Kit {
   outward(f, w, u, head) { const e = 0.02, a = Math.max(-1, u - e), b = Math.min(1, u + e); if (head === 'point' && Math.abs(u) < 0.03) return V(0, 1, 0); const v = V(-(f(b, w) - f(a, w)), ((b - a) * w) / 2, 0).normalize(); return v; }
   // A lettered board. Slots are packed here; the lettering is painted by signs.js in the browser.
   sign(x, y, z, w, h, o) {
-    const H = o.px ?? 104, W = Math.min(1024, Math.round((H * w) / h)), k = this.pack, id = JSON.stringify([W, H, o]), old = this.signs.find((q) => q.id === id); if (!old &&  k.x + W > 4096) { k.x = 0; k.y += k.h + 4; k.h = 0; } const u = old?.u ?? k.x, v = old?.v ?? k.y; if (!old) { k.x += W + 4; k.h = Math.max(k.h, H); }
-    if (!old) this.signs.push({ ...o, id, u, v, W, H }); const A = 2048, U = [(u + 1) / 4096, 1 - (v + H - 1) / A, (u + W - 1) / 4096, 1 - (v + 1) / A];
+    const H = o.px ?? 104, W = Math.min(1024, Math.round((H * w) / h)), k = this.pack, id = JSON.stringify([W, H, o]), old = this.signs.find((q) => q.id === id); let u = old?.u, v = old?.v; if (!old) { let row = k[H]; if (!row || row.x + W > 4096) { row = k[H] = { x: 0, y: k.y }; k.y += H + 4; } u = row.x; v = row.y; row.x += W + 4; } // a shelf per board height
+    if (!old) this.signs.push({ ...o, id, u, v, W, H }); const A = SHEET, U = [(u + 1) / 4096, 1 - (v + H - 1) / A, (u + W - 1) / 4096, 1 - (v + 1) / A];
     if (o.round) { const at = (i) => (i / 48) * TAU, cx = (U[0] + U[2]) / 2, cy = (U[1] + U[3]) / 2, pts = [V(x, y + h / 2, z)], uv = [[cx, cy]]; for (let i = 0; i <= 48; i++) { pts.push(V(x + (Math.cos(at(i)) * w) / 2, y + h / 2 + (Math.sin(at(i)) * h) / 2, z)); uv.push([cx + (Math.cos(at(i)) * (U[2] - U[0])) / 2, cy + (Math.sin(at(i)) * (U[3] - U[1])) / 2]); } this.poly(pts, S('wood', '#ffffff', { k: K.sign, g: o.glow ?? 0 }), uv); return; }
     this.quad(V(x - w / 2, y, z), V(x + w / 2, y, z), V(x + w / 2, y + h, z), V(x - w / 2, y + h, z), S('wood', '#ffffff', { k: K.sign, g: o.glow ?? 0 }), [[U[0], U[1]], [U[2], U[1]], [U[2], U[3]], [U[0], U[3]]]);
   }
