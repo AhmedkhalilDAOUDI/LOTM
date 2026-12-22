@@ -41,9 +41,20 @@ Surf surf(int id, vec2 uv){
     s.c = mix(vec3(.62), vec3(.80,.55,.38), smoothstep(.58, .78, big) * .5) * (.75 + .5 * g); s.h = vn(uv * 60., 60.) * .18 + g * .1; s.r = .46 + .25 * g; s.m = .55; return s; }
   if (id == 8) { // stucco, 2.6 m
     float crack = smoothstep(.010, .0, abs(vn(uv * 6. + 2., 6.) - .5)) * smoothstep(.45, .6, big); s.c = vec3(.56,.52,.44) * (.62 + .7 * g) * (1. - .4 * crack); s.h = g * .4 - crack * .3; s.r = .9; s.m = 0.; return s; }
+  if (id == 11) { // polished floorboards, 1.92 m
+    float col = floor(uv.x * 12.), fx = fract(uv.x * 12.), k = h1(vec2(col, 3.)), y = uv.y + k, end = min(fract(y), 1. - fract(y)); k = h1(vec2(col, floor(y) + 7.)); float gr = vn(vec2(uv.x * 210., uv.y * 6. + k * 40.), 1024.), w = vn(vec2(uv.x * 46., uv.y * 2.4 + k * 17.), 1024.); float gap = smoothstep(.0, .045, min(fx, 1. - fx)) * smoothstep(0., .003, end);
+    s.c = vec3(.86, .80, .74) * (.62 + .30 * k) * (.74 + .36 * w) * mix(1., .84, gr) * mix(.22, 1., gap); s.h = gap * .5 + gr * .06; s.r = .40 + .18 * w + .2 * big * big; s.m = 0.; return s; }
+  if (id == 12) { // French-polished joinery, 1.6 m
+    float gr = vn(vec2(uv.x * 170., uv.y * 5.), 1024.), w = vn(vec2(uv.x * 30. + 2. * vn(uv * 4., 4.), uv.y * 2.), 1024.); s.c = vec3(.84) * (.74 + .34 * w) * mix(1., .86, gr); s.h = gr * .10 + w * .05; s.r = .36 + .14 * w; s.m = 0.; return s; }
+  if (id == 13) { // glazed wall tile, 1.2 m
+    vec2 n = vec2(8., 16.), p = uv * n; p.x += mod(floor(p.y), 2.) * .5; vec2 c = mod(floor(p), n), f = fract(p); float k = h1(c + 13.); vec2 b = block(f, vec2(.15, .075), .0018, .004); s.c = mix(vec3(.34,.32,.28), vec3(.80) * (.90 + .14 * k), b.x); s.h = b.y * .5; s.r = mix(.9, .16 + .1 * k, b.x); s.m = 0.; return s; }
+  if (id == 14) { // block-printed wallpaper, 1.06 m: a leafy lozenge on a fine stripe
+    vec2 p = uv * 4.; p.y += mod(floor(p.x), 2.) * .5; vec2 q = fract(p) - .5; float r = length(q * vec2(1.25, 1.)), a = atan(q.x, q.y); float fl = smoothstep(.016, -.016, r - .17 - .11 * abs(cos(a * 2.)) * cos(a * 2.)) * smoothstep(-.012, .012, abs(r - .10 - .03 * cos(a * 6.)) - .012); vec2 e = abs(q); float vine = smoothstep(.014, .0, abs(e.x + e.y * .82 - .43 - .02 * sin(q.y * 38.))); float st = .96 + .04 * step(.5, fract(uv.x * 32.)); s.c = vec3(.80) * st * (1. - .30 * max(fl, vine)) * (.90 + .18 * g); s.h = max(fl, vine) * .1; s.r = .82; s.m = 0.; return s; }
+  if (id == 15) { // woven stuff, 0.6 m
+    vec2 t = uv * 96.; float wv = mod(floor(t.x) + floor(t.y), 2.); vec2 f = abs(fract(t) - .5); s.c = vec3(.78) * (.80 + .22 * wv) * (.80 + .36 * g); s.h = (1. - f.x - f.y) * .5 + wv * .2; s.r = .94; s.m = 0.; return s; }
   s.c = vec3(fbm(uv, 4.), fbm(uv + .5, 8.), fbm(uv + .21, 16.)); s.h = fbm(uv + .77, 32.); s.r = 1.; s.m = 0.; return s; // 10: plain noise for weathering and fog
 }`;
-const LAYERS = 11, TILE = [1.8, 3.2, 2.4, 3, 2.4, 1.6, 2, 1, 2.6, 3, 1], BUMP = [5.0, 5.0, 9.0, 4.5, 6.5, 2.2, 2.4, 1.2, 2.0, 6.5, 0];
+const LAYERS = 16, TILE = [1.8, 3.2, 2.4, 3, 2.4, 1.6, 2, 1, 2.6, 3, 1, 1.92, 1.6, 1.2, 1.06, 0.6], BUMP = [5.0, 5.0, 9.0, 4.5, 6.5, 2.2, 2.4, 1.2, 2.0, 6.5, 0, 2.2, 1.2, 2.4, 0.6, 1.0];
 
 export function bakeSurfaces(renderer, size = 1024) {
   const make = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, LAYERS, { depthBuffer: false }); Object.assign(t.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8 }); return t; };
@@ -80,7 +91,7 @@ function wire(s, floor, soft = false) {
 const CITY_PARS = /* glsl */`
 varying vec4 vTint, vMat; varying vec2 vUv2; uniform mediump sampler2DArray tA, tN; uniform sampler2D tSign, tMirror; uniform mat4 uMirrorM;
 float hh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-const float TILE[11] = float[11](${TILE.map((t) => t.toFixed(2)).join(',')});
+const float TILE[${LAYERS}] = float[${LAYERS}](${TILE.map((t) => t.toFixed(2)).join(',')});
 vec4 cloudy(vec2 p){ return texture(tA, vec3(p, 10.)); }
 float wave(vec2 p, float T){ return cloudy(p * .045 + T * vec2(.006, .010)).r * 1.3 + cloudy(p.yx * .13 - T * vec2(.016, .009)).g * .8 + cloudy(p * .37 + T * vec2(-.030, .034)).r * .34; }
 vec3 tangentRay(vec3 V, mat3 T){ return vec3(dot(V, T[0]), dot(V, T[1]), dot(V, T[2])); }
@@ -100,7 +111,7 @@ float puddle;`;
 
 export function cityMaterial(ground = false) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  m.customProgramCacheKey = () => 'city-12' + ground;
+  m.customProgramCacheKey = () => 'city-16' + ground;
   m.onBeforeCompile = (s) => {
     wire(s, 0.02);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint, aMat; varying vec4 vTint, vMat; varying vec2 vUv2;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vMat = aMat; vUv2 = uv;');
@@ -109,7 +120,7 @@ export function cityMaterial(ground = false) {
         int L = int(vMat.x + .5), kind = int(vMat.y + .5); float seed = vMat.z / 255. + .013, glow = vMat.w / 255.; vec3 suv = vec3(vUv2 / TILE[L], float(L)); vec4 tx = texture(tA, suv), tn = texture(tN, suv); vec3 emit = vec3(0.);
         vec4 w1 = cloudy(vWP.xz * .031 + vWP.y * vec2(.017, .043)), w2 = cloudy(vec2(vWP.x + vWP.z, vWP.y * .14) * .19); vec3 tint = vTint.rgb * vTint.rgb; diffuseColor.rgb = tx.rgb * tx.rgb * tint;
         if (kind == 7) { float st = step(.5, fract(vUv2.x * 2.2)); diffuseColor.rgb = mix(tint, vec3(.62,.57,.46), st * glow) * (.7 + .4 * w1.g); }
-        diffuseColor.rgb *= mix(.62, 1.22, w1.r) * mix(1., .55, smoothstep(.45, .75, w2.g) * .8); // soot and rain streaks
+        diffuseColor.rgb *= mix(mix(.84, 1.08, w1.r), mix(.62, 1.22, w1.r) * mix(1., .55, smoothstep(.45, .75, w2.g) * .8), uWet); // soot and rain streaks
         puddle = 0.;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tn.b;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tn.a;')
@@ -132,10 +143,15 @@ export function cityMaterial(ground = false) {
             if (glow > .01) { emit = room(q, rd, seed, glow * 1.9, kind == 6); if (kind == 1) { float cw = tint.r * 1.2, side = min(q.x, cw - q.x), fold = .5 + .5 * sin(q.x * 58. + sin(q.y * 3.) * .8); vec3 cur = mix(vec3(.50,.17,.10), vec3(.55,.42,.24), step(.5, fract(seed * 4.7))) * (.45 + .55 * fold) * vec3(1.,.66,.36) * glow * .95; float draw = cw * (.12 + .24 * fract(seed * 13.7)); emit = mix(emit, cur, smoothstep(draw + .015, draw, side)); if (fract(seed * 23.1) > .55) emit = mix(emit, vec3(1.,.62,.30) * glow * (.40 + .20 * fold), step(tint.g * 2.4 * (.35 + .4 * fract(seed * 31.)), q.y)); } } }
           else if (kind == 2) { vec4 sg = texture(tSign, vUv2); diffuseColor.rgb = sg.rgb * sg.rgb; float gold = smoothstep(.28, .5, sg.r - sg.b) * step(.45, sg.r); roughnessFactor = mix(.42, .30, gold); emit = diffuseColor.rgb * glow; }
           else if (kind == 4) { diffuseColor.rgb = tint * .3; emit = tint * glow * 9.; roughnessFactor = .4; }
+          else if (kind == 8) { // the street at night, seen from a warm room: fog, far lamps out of focus, rain running down the pane
+            vec2 way = rd.xy / max(.25, -rd.z); float drip = 0.; for (int i = 0; i < 2; i++) { vec2 c = vec2(q.x * (17. + float(i) * 14.), q.y * (1.1 + float(i) * .7)); float id = hh(vec2(floor(c.x), seed * 40. + float(i))); c.y += uTime * (.05 + .16 * id) + id * 9.; float f = fract(c.y), w = abs(fract(c.x) - .5 + .16 * sin(c.y * 5. + id * 9.)); drip = max(drip, smoothstep(.20, .02, w) * smoothstep(.72, 1., 1. - f) * step(.35, hh(vec2(floor(c.y), id * 50.)))); }
+            vec2 bend = vec2(drip * .5, -drip * .9); emit = mix(vec3(.034,.044,.062), vec3(.016,.024,.042), smoothstep(.2, 2.6, q.y + way.y * 1.5)) * 2.1;
+            for (int i = 0; i < 3; i++) { float D = 5. + float(i) * 6.; vec2 g = (q + bend + way * D + seed * 31.) / vec2(2.6 + float(i) * .8, 60.), id = floor(g); float x = (fract(g.x) - .5) * (2.6 + float(i) * .8) + (hh(id + float(i) * 7.) - .5) * 1.4, y = q.y + bend.y + way.y * D - .55 - .7 * hh(id + 3.); float r = length(vec2(x, y)), k = step(.40, hh(id + float(i) * 13. + 1.)); emit += k * vec3(1.,.56,.22) * (smoothstep(.40 + .06 * float(i), .16, r) * .30 + .20 / (r * r * 1.6 + .30)) / (1. + float(i) * .7); }
+            emit *= 1. + drip * .6; emit *= .6 + .4 * cloudy(q * .5 + seed).g; diffuseColor.rgb = vec3(.012,.015,.018); roughnessFactor = .55; }
           else { vec3 gc; float lead; // leaded glass
             if (kind == 5) { float r = length(q), a = atan(q.y, q.x) / 6.28318; float ring_ = r < .30 ? 0. : r < .66 ? 1. : 2., n = ring_ == 0. ? 6. : ring_ == 1. ? 12. : 24.; float s_ = fract(a * n + (ring_ == 1. ? .5 : 0.)), id = floor(a * n + (ring_ == 1. ? .5 : 0.)); lead = min(min(abs(r - .30), abs(r - .66)) * 14., min(s_, 1. - s_) * r * 26. / n * 6.); float k = hh(vec2(mod(id, n), ring_)); gc = ring_ == 0. ? vec3(1.,.62,.16) : ring_ == 1. ? (mod(id, 2.) < 1. ? vec3(.12,.26,1.) : vec3(.95,.11,.10)) : (k > .6 ? vec3(1.,.66,.20) : k > .3 ? vec3(.10,.30,.95) : vec3(.08,.60,.55)); }
             else { vec2 g = vec2(q.x * 7.2, q.y * 5.4); vec2 c = floor(g); float best = 9., sec = 9.; vec2 id; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = c + vec2(x, y), pt = o + .2 + .6 * vec2(hh(o + seed * 91.), hh(o + 9.)); float d = length(g - pt); if (d < best) { sec = best; best = d; id = o; } else sec = min(sec, d); } lead = (sec - best) * 4.2; float k = hh(id + seed * 37.); gc = k < .46 ? mix(vec3(.05,.12,.62), vec3(.12,.34,.80), hh(id + 3.)) : k < .62 ? vec3(.70,.06,.05) : k < .84 ? vec3(1.,.60,.22) : vec3(.07,.34,.26); float fig = smoothstep(.34, .10, abs(q.x - .6)) * step(.5, fract(q.y * .42 + seed)); gc = mix(gc, vec3(1.,.70,.34), fig * .55); }
-            float body = .55 + .75 * cloudy(q * .35 + seed).g; emit = gc * smoothstep(.25, .9, lead) * glow * body * .85; diffuseColor.rgb = vec3(.02); roughnessFactor = .22; }
+            float body = .55 + .75 * cloudy(q * .35 + seed).g; emit = gc * smoothstep(.25, .9, lead) * glow * body * .85; diffuseColor.rgb = vec3(.02); roughnessFactor = mix(.75, .22, uWet); }
         }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emit;')
       .replace('#include <aomap_fragment>', /* glsl */`

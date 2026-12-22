@@ -50,6 +50,8 @@ export class Character {
     const ph = this.phase, two = ph * TAU * 2;
     const bob = move * (lerp(0.014, 0.024, run) * Math.cos(two + (run > 0.5 ? 2.4 : 0.4)) - lerp(0.018, 0.020, run)), shift = Math.sin(t * 0.42) * still, breathe = Math.sin(t * 1.55);
     const hips = b.hips; hips.position.copy(rest.hips); hips.position.y += bob - 0.006 * Math.abs(shift) * still - 0.004; hips.position.x += move * 0.018 * st.sway * Math.sin(ph * TAU) * (1 - run * 0.6) + shift * 0.018;
+    // --- seated: hips on the seat, shins upright in front of it
+    const sit = this.sit = damp(this.sit ?? 0, this.seat ? 1 : 0, 5, dt); if (this.seat) this.seatY = this.seat; if (sit > 0.001) hips.position.y = lerp(hips.position.y, this.seatY + 0.10, sit);
     this.rot('hips', move * lerp(0.03, 0.12, run), move * 0.10 * Math.cos(ph * TAU), move * 0.045 * st.sway * Math.sin(ph * TAU) - shift * 0.030);
     hips.updateMatrix(); const inv = new THREE.Matrix4().copy(hips.matrix).invert(), hi = hips.quaternion.clone().invert();
     // --- legs
@@ -64,6 +66,7 @@ export class Character {
         const len = pitch > 0 ? rest.L_toe.z - rest.L_foot.z : 0.045; y += Math.sin(Math.abs(pitch)) * len * 0.92; z += pitch > 0 ? (1 - Math.cos(pitch)) * len + Math.sin(pitch) * 0.05 : 0;
         tgt.z += z * move; tgt.y += y * move; tgt.x -= sg * 0.026 * move; pitch *= move; toe *= move;
       }
+      if (sit > 0.001) { tgt.z += sit * (0.40 + sg * 0.035); tgt.x += sg * 0.025 * sit; }
       tgt.applyMatrix4(inv);
       this.b[side + 'thigh'].quaternion.identity(); this.b[side + 'shin'].quaternion.identity();
       this.reach(side + 'thigh', side + 'shin', side + 'foot', tgt, V(sg * 0.10, 0, 1).applyQuaternion(hi));
@@ -91,6 +94,7 @@ export class Character {
     };
     const ch = rest.chest, at = (x, y, z) => V(x, y, z).sub(ch), sh = rest.L_arm, k = (sh.y - rest.hips.y) / 0.42;
     const held = !!this.carry, busy = held || this.grip.includes('L_'); // a carried thing keeps the left hand; gestures use the right
+    if (sit > 0.001) for (const sg of busy ? [-1] : [1, -1]) arm(sg, at(sg * 0.135, rest.hips.y + 0.05, 0.27), V(sg * 0.9, -0.25, -0.7), sit, [0.05, -0.15, -0.1]);
     if (g.talk > 0) for (const sg of busy ? [-1] : [1, -1]) {
       const o = Math.sin(t * 1.9 + (sg > 0 ? 0 : 1.9)), o2 = Math.sin(t * 1.17 + sg);
       arm(sg, at(sg * (0.185 + 0.035 * o2), sh.y - (0.235 - 0.045 * o) * k, 0.235 + 0.03 * o2), V(sg * 0.9, -0.55, -0.7), g.talk * (sg > 0 ? 1 : 0.92), [-0.25 + 0.15 * o, -0.35, -0.55]);
@@ -143,11 +147,12 @@ export class Character {
     const n = this.warm ? Math.min(4, Math.floor((this.acc += dt) * 60)) : 1; if (this.warm) this.acc = Math.min(this.acc - n / 60, 0.05); if (!n) { this.apply(); return; }
     const caps = this.capsules(), legs = this.legOutline(), mid = this.b.hips.getWorldPosition(V()), h = 1 / 60, scale = this.root.getWorldScale(V()).x, wq = new THREE.Quaternion(), wp = V(), rd = V(), nx = V(), ab = V(), cp = V();
     for (const s of this.springs) for (let it = 0; it < n; it++) {
+      const slack = s.legs ? this.sit : 0, stiff = s.stiffness * (1 - 0.9 * slack), fall = s.gravity * (1 + 2.5 * slack); // cloth over a lap folds at the knee instead of standing out from it
       const parent = s.joints[0].bone.parent; parent.getWorldQuaternion(wq); parent.getWorldPosition(wp);
       for (const j of s.joints) {
         wp.add(rd.copy(j.bone.position).multiplyScalar(scale).applyQuaternion(wq)); rd.copy(j.rest).applyQuaternion(wq).normalize(); const len = j.len * scale;
         if (!this.warm) { j.tail.copy(wp).addScaledVector(rd, len); j.prev.copy(j.tail); }
-        nx.copy(j.tail).addScaledVector(v0.subVectors(j.tail, j.prev), 1 - s.drag).addScaledVector(v1.copy(j.aim).applyQuaternion(wq), s.stiffness * h * 0.55); nx.y -= s.gravity * h * 0.55;
+        nx.copy(j.tail).addScaledVector(v0.subVectors(j.tail, j.prev), 1 - s.drag).addScaledVector(v1.copy(j.aim).applyQuaternion(wq), stiff * h * 0.55); nx.y -= fall * h * 0.55;
         const hold = () => nx.sub(wp).setLength(len).add(wp); hold();
         if (s.legs) {
           const dir = v1.copy(s.out).applyQuaternion(this.root.quaternion); let need = -9;

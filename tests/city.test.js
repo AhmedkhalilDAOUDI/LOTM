@@ -12,6 +12,19 @@ test('spawn reaches every part of the district on foot', () => {
     ['stairs up', 180, 2.6], ['transfer office', 176.6, -8], ['flood station', 183.4, -10], ['archive', 180, -17], ['bell hall', 180, -23.4], ['behind the bell', 183.6, -27]]) assert.ok(reach(x, z), n);
   let stuck = 0, all = 0; for (let x = BOUNDS[0]; x < BOUNDS[2]; x += 0.5) for (let z = BOUNDS[1]; z < BOUNDS[3]; z += 0.5) if (free(x, z)) { all++; if (!reach(x, z)) stuck++; } assert.ok(stuck / all < 0.05, `${stuck} of ${all} open spots are cut off`);
 });
+test('every room behind a door can be walked, is closed off, and lets out onto clear ground', async () => {
+  const { ROOMS, SEATS, ROOM_POINTS, inside, outside } = await import('../src/world/rooms.js'), s = 0.2;
+  for (const r of ROOMS) {
+    const [X, Z] = inside(r.id); assert.ok(free(X, Z), r.id + ' entrance'); const i0 = Math.round(X / s), j0 = Math.round(Z / s), seen = new Set([i0 + ',' + j0]), q = [[i0, j0]]; while (q.length) { const [i, j] = q.pop(); assert.ok(i * s > r.x - 0.1 && i * s < r.x + r.w + 0.1, 'out of ' + r.id); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = i + a + ',' + (j + b); if (!seen.has(k) && free((i + a) * s, (j + b) * s)) { seen.add(k); q.push([i + a, j + b]); } } }
+    const near = (x, z, d) => [...seen].some((k) => { const [i, j] = k.split(','); return Math.hypot(i * s - x, j * s - z) < d; }); for (const [id, x, z, d] of ROOM_POINTS) if (x > r.x && x < r.x + r.w) assert.ok(near(x, z, d), `${id} is out of reach in ${r.id}`);
+    for (const t of SEATS) if (t.room === r.id) assert.ok(free(...t.up), `no room to stand up from ${t.id} in ${r.id}`); r.out.forEach(([x, z], i) => { assert.ok(kit.doors.some((d) => Math.hypot(d.x - x, d.z - z) < (r.id === 'nave' ? 1.05 : 0.06)) /* the cathedral's doors stand back inside the porch */, `${r.id} has no street door ${i}`); assert.ok(free(...outside(r.id, i)), `${r.id} exit ${i} is blocked`); });
+  }
+});
+test('every prompt that is not a door or a seat opens something', async () => {
+  const { ROOM_POINTS } = await import('../src/world/rooms.js'), { POINTS } = await import('../src/world/story.js'), { EVIDENCE, SIGHTS } = await import('../src/case/text.js'), { COUNTERS } = await import('../src/case/shop.js'), own = ['start', 'gate', 'atlas', 'finale', 'printer'];
+  for (const [n, c] of kit.chunks) { const x = c.pos[0]; assert.equal(n.startsWith('room '), x > 220, n + ' is drawn only in a room, or only outside one'); }
+  for (const [id] of [...POINTS, ...ROOM_POINTS]) assert.ok(/^(in|out|seat):/.test(id) || own.includes(id) || id in EVIDENCE || id in SIGHTS || id in COUNTERS, id + ' opens nothing');
+});
 test('light grid: lamps light the street, walls stop them, vaults are dark to the sky', () => {
   const t = performance.now(), g = bake(kit.solids, kit.lamps, carve); console.log('light solved in', Math.round(performance.now() - t), 'ms'); const at = (x, y, z) => { const [i, j, k] = [x, y, z].map((v, a) => Math.floor((v - VOL.o[a]) / VOL.s)), c = 4 * (i + VOL.n[0] * (j + VOL.n[1] * k)); return g.rgb.slice(c, c + 4); };
   assert.ok(g.rgb.every(Number.isFinite)); assert.ok(at(4.2, 1.2, 6.6)[0] > 0.15, 'lamp pool'); assert.ok(at(0, 3, 12)[3] > at(0, 3, 19)[3] * 1.5, 'vault shade'); assert.equal(at(-13.2, 1.2, -5.2)[0], 0, 'inside a house'); assert.ok(groundY(0, -12) > groundY(0, 0));

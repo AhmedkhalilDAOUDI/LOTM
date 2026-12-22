@@ -4,7 +4,7 @@ import { createCase } from '../src/case/case.js'; import { createFlow } from '..
 function play(saved) {
   const p = { store: saved, log: [] }; p.load = () => {
     p.c = createCase(p.store && JSON.parse(JSON.stringify(p.store)), (s) => (p.store = s)); p.screen = null;
-    p.f = createFlow(p.c, { show: (kind, title, text, choices = []) => { assert.ok(kind && title && text, 'an empty screen: ' + title); p.screen = { title, text, choices }; }, close: () => (p.screen = null), book() {}, board() {}, notes: { keep() {} }, on: new Proxy({}, { get: (_, k) => (...a) => p.log.push([k, ...a]) }) });
+    p.f = createFlow(p.c, { show: (kind, title, text, choices = []) => { assert.ok(kind && title && text, 'an empty screen: ' + title); p.screen = { title, text, choices }; }, close: () => (p.screen = null), book() {}, board() {}, notes: { all: () => ({}), keep() {} }, on: new Proxy({}, { get: (_, k) => (...a) => p.log.push([k, ...a]) }) });
   }; p.load();
   p.press = (word) => { const b = p.screen?.choices.find(([t]) => t.includes(word)); assert.ok(b, `no choice "${word}" on ${p.screen?.title}: ${p.screen?.choices.map(([t]) => t)}`); b[1](); };
   p.can = (word) => !!p.screen?.choices.some(([t]) => t.includes(word)); p.wait = (s) => { const b = []; for (let i = 0; i < s * 30; i++) { const x = p.c.tick(1 / 30); if (x) b.push(x); } return b; }; return p;

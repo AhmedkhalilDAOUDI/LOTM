@@ -1,5 +1,6 @@
 // Every screen of the case. `show(kind, title, text, choices, options)` puts one up; `on` carries out what happens in the city.
-import { LEADS, CARBONS, EVIDENCE as E, ENDINGS, WITNESS, CHATS } from './text.js';
+import { LEADS, CARBONS, EVIDENCE as E, ENDINGS, WITNESS, CHATS, SIGHTS } from './text.js';
+import { COUNTERS, createPurse, isDrink } from './shop.js';
 import { WITNESS_OF } from './case.js';
 
 const PULL = ['Pull once', 'Pull twice'], DRUM = ['First', 'Middle', 'Last'], NAMES = { archive: 'Pay register', station: 'Station plate', ticket: 'Case seal' };
@@ -9,7 +10,7 @@ const SECOND = {
   alger: ['Set the chain against his log', '“The river didn’t put that weight aboard. Nine wet people did. If anyone needs a berth tonight, I didn’t see them.”'],
 };
 export function createFlow(c, { show, close, book, board, on, notes }) {
-  const f = {};
+  const f = {}, purse = createPurse(), working = new Set(), checked = new Set();
   f.examine = (id) => {
     if (!c.inspect(id)) return; const m = [];
     if (id === 'station' && !c.known('trace') && !c.ending) m.push(['Wind the recorder', () => f.drums()]);
@@ -50,18 +51,30 @@ export function createFlow(c, { show, close, book, board, on, notes }) {
     [['Publish the names · stop the sale', () => sign('public')], ['Withhold the names · hide the tenants', () => sign('protected')], ['Speak to Mara again', f.bell]]);
   const sign = (end) => { const pub = end === 'public', court = c.known('consent'); show('Your signature', 'Seal this edition?', (pub ? (court ? 'File the court letter to seal their addresses. Their names will still be public.' : 'Estates agents can trace the claimants. The auction will stop.') : court ? 'File sealed claims at night court to buy the tenants a week in private.' : 'The first home goes to auction. Their new homes stay secret.') + '\n\nOnce sealed, the choice is final.', [[pub ? 'Sign the named proof' : 'Sign the anonymous proof', () => { if (c.decide(end)) { close(); on.sealed(end); } }], ['Reconsider', f.proofs]]); };
   f.edition = () => { const court = c.known('consent'), tail = c.ending === 'public' ? 'The sale is stopped.' + (court ? '' : ' By lunch the company has sent an agent to each forwarding address.') : 'No agent learns where the families went.' + (court ? '' : ' Without signed claims, the auctioneer sells the first home at dawn.'); show('Evening Post   /   Final edition', ENDINGS[c.ending][0], [ENDINGS[c.ending][1], tail, c.supplement()].filter(Boolean).join('\n\n'), [['Read the file', book]]); };
+  // A counter: what is on it, and what has been ordered and not finished.
+  f.counter = (id, said) => {
+    const o = purse.order, serve = () => on.served(purse.order); show(COUNTERS[id].name, purse.pence + 'd in your pocket', said ?? (o ? o.name + ' is waiting for you.' : 'Pick something from the counter.'),
+      [...(o ? [[isDrink(o.name) ? 'Drink it' : 'Eat it', () => { const t = purse.finish(); serve(); f.counter(id, t); }]] : []), ...COUNTERS[id].items.map(([name, price], i) => [`${name} · ${price}d`, () => { const t = purse.buy(id, i); serve(); f.counter(id, t); }])]);
+  };
+  // Something to look at outside the case; some of it moves when used.
+  f.sight = (id) => {
+    const [place, title, text, act, then, undo] = SIGHTS[id], done = working.has(id); if (done) checked.add(id);
+    show(place, title, done ? then : text, !act || (done && !undo) ? [] : [[done ? undo : act, () => { if (done) working.delete(id); else working.add(id); on.work(id, !done); f.sight(id); }]]);
+  };
   // Something in the city the investigator has walked up to.
   f.use = (id) => {
     if (id === 'start') return c.active ? book() : show('Cinderwater Rail', 'The last train notice', 'The roster says everyone got off at the previous station. Someone has written in the margin, “Then whose case did I carry?”', [['Open The Ninth Bell case', () => { c.start(); close(); on.arrival(); }]]);
     if (id === 'atlas') return c.known('consent') ? show('Municipal archive', ...E.consent) : show('Municipal archive', 'The atlas opens by itself', 'The book has a hollow spine. A map wraps two letters and a folded petition. The seal is still soft.', c.ending ? [] : [['Unfold the petition', () => f.examine('consent')]]);
     if (id === 'gate') return f.gate(); if (id === 'finale') return f.bell();
     if (id === 'printer') return c.reported ? f.edition() : show('Evening Post', 'The formes go to press', 'The compositor reads what you brought back and sets a new line of type. Your story will run in the morning edition.', [['Print your account', () => { c.report(); on.filed(); f.edition(); }]]);
-    f.examine(id);
+    if (Object.hasOwn(COUNTERS, id)) return f.counter(id); if (Object.hasOwn(SIGHTS, id)) return f.sight(id); f.examine(id);
   };
   f.witness = (id) => { const w = WITNESS[id], lead = WITNESS_OF[id]; c.start(); show(w[1], w[0], w[{ arrival: 2, inquiry: 3, aftermath: 4 }[c.phase()]], c.qualified(lead) && !c.ending ? [[SECOND[id][0], () => { c.corroborate(id); show(w[0], E[id][0], SECOND[id][1] + '\n\n' + E[id][1], [['Open the casebook', book]]); }]] : []); };
-  f.talk = (id) => {
+  // Which conversation someone is ready for: the one that belongs to where they are, or to what has been found out, before the usual one.
+  const topic = (id, room) => { const fresh = (k) => notes.all()[k] === undefined; if (id === 'xio') return checked.has('receipts') && checked.has('balance') && fresh('xio:ingots') ? 'xio:ingots' : checked.has('hatch') && fresh('xio:post') ? 'xio:post' : id; if (id === 'audrey' && room === 'shelter') return 'audrey:shelter'; if (id === 'emlyn' && room === 'ward') return 'emlyn:dispensary'; return id === 'dwayne' && fresh('dwayne:nave') ? 'dwayne:nave' : id; };
+  f.talk = (id, room, place) => {
     if (id === 'reinette') return show('Messenger', 'Reinette Tinekerr', '“Payment.” “Accepted.” “Give me.” “The letter.”');
-    const [name, trade, line, ...replies] = CHATS[id], m = replies.map(([say, answer, kept], i) => [say, () => { notes.keep(id, i); show(trade, name, answer + '\n\nNotebook  ·  ' + kept, []); }]);
+    const key = topic(id, room), [name, trade0, line, ...replies] = CHATS[key], trade = place ?? trade0, m = replies.map(([say, answer, kept], i) => [say, () => { notes.keep(key, i); show(trade, name, answer + '\n\nNotebook  ·  ' + kept, []); }]);
     if (WITNESS[id]) m.push(['Ask about the last train', () => f.witness(id)]); show(trade, name, line, m);
   };
   f.names = NAMES; return f;

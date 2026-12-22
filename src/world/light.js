@@ -2,6 +2,10 @@
 // Stone, people, rain and fog all read the same grid, so a lamp lights them alike however many lamps there are.
 // VOL covers the city; Low Veil lies under it and is lit by a grid of its own.
 export const VOL = { o: [-84, 0, -34], n: [252, 48, 160], s: 0.5 }, VEIL = { o: [164.125, 0, -36], n: [64, 32, 90], s: 0.5 };
+// The rooms are small and hold many lamps, so they get a finer grid; they are all under a roof, so no sky is sought.
+export const ROOMV = { o: [239, 0, -20], n: [340, 40, 84], s: 0.25, roofed: true };
+// The night shelter by itself, solved a second time with its stove alight.
+export const STOVE = { o: [286, 0, -11], n: [44, 24, 48], s: 0.25, roofed: true };
 const indexer = ({ n }) => (i, j, k) => i + n[0] * (j + n[1] * k);
 
 export function occupancy(solids, carve = () => false, vol = VOL) {
@@ -15,7 +19,7 @@ export function occupancy(solids, carve = () => false, vol = VOL) {
 
 export function bake(solids, lamps, carve, vol = VOL) {
   const { o, n, s } = vol, idx = indexer(vol), N = n[0] * n[1] * n[2], occ = occupancy(solids, carve, vol), rgb = new Float32Array(N * 4), dir = new Float32Array(N * 3);
-  const clear = (x, y, z, X, Y, Z) => { const d = Math.hypot(X - x, Y - y, Z - z), m = Math.max(1, Math.ceil(d / 0.4)); for (let q = 1; q < m; q++) { const t = q / m, i = Math.floor((x + (X - x) * t - o[0]) / s), j = Math.floor((y + (Y - y) * t - o[1]) / s), k = Math.floor((z + (Z - z) * t - o[2]) / s); if (i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2]) continue; if (occ[idx(i, j, k)]) return false; } return true; };
+  const clear = (x, y, z, X, Y, Z) => { const d = Math.hypot(X - x, Y - y, Z - z), m = Math.max(1, Math.ceil(d / (s * 0.8))); for (let q = 1; q < m; q++) { const t = q / m, i = Math.floor((x + (X - x) * t - o[0]) / s), j = Math.floor((y + (Y - y) * t - o[1]) / s), k = Math.floor((z + (Z - z) * t - o[2]) / s); if (i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2]) continue; if (occ[idx(i, j, k)]) return false; } return true; };
   for (const L of lamps) {
     const R = L.range, lo = [L.x, L.y, L.z].map((v, a) => Math.max(0, Math.floor((v - R - o[a]) / s))), hi = [L.x, L.y, L.z].map((v, a) => Math.min(n[a] - 1, Math.ceil((v + R - o[a]) / s)));
     for (let k = lo[2]; k <= hi[2]; k++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
@@ -26,7 +30,7 @@ export function bake(solids, lamps, carve, vol = VOL) {
   }
   // Open sky: short marches towards the upper hemisphere.
   const rays = []; for (let a = 0; a < 8; a++) rays.push([Math.cos(a * 0.785), 0.55, Math.sin(a * 0.785)]); for (let a = 0; a < 4; a++) rays.push([Math.cos(a * 1.571 + 0.4) * 0.45, 1, Math.sin(a * 1.571 + 0.4) * 0.45]); rays.push([0, 1, 0]);
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) {
+  if (!vol.roofed) for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) {
     const c = idx(i, j, k); if (occ[c]) continue; let open = 0, all = 0;
     for (const [rx, ry, rz] of rays) { all += ry; let x = i, y = j, z = k, ok = true; for (let q = 0; q < 26; q++) { x += rx * 1.3; y += ry * 1.3; z += rz * 1.3; const I = Math.round(x), J = Math.round(y), H = Math.round(z); if (I < 0 || J < 0 || H < 0 || I >= n[0] || J >= n[1] || H >= n[2]) break; if (occ[idx(I, J, H)]) { ok = false; break; } } if (ok) open += ry; }
     rgb[c * 4 + 3] = open / all;

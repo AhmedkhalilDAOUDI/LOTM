@@ -174,7 +174,7 @@ export const PAGES = {
     "source": "Fors Wall · Café Wren",
     "mark": "II",
     "text": "Something found its way into Fors’s draft. Compare what she wrote with what the bindery printed.",
-    "hint": "Find Fors’s page at Café Wren and the blue proof outside Cinderwater Bindery."
+    "hint": "Find Fors’s page at Café Wren and the blue proof inside Cinderwater Bindery."
   },
   "tide": {
     "title": "Waterfront",
@@ -625,5 +625,23 @@ export const CHATS = {
       "Better. In a dim street a lit window tells you who is still waiting.",
       "A square of lampblack"
     ]
-  ]
+  ],
+  // what people say in a particular place, or once something has been looked into
+  "audrey:shelter": ["Audrey Hall", "Night shelter", "The blanket on the end is still damp. Would you help me decide which one to hang by the stove?", ["Put the wettest one nearest the heat.", "Let’s leave a little room around it. We only have the one dry corner.", "The shelter blanket"], ["Leave the dry one by the door.", "For the next person through, yes. I’ll fold it so they know it’s for them.", "A blanket left for a stranger"]],
+  "emlyn:dispensary": ["Emlyn White", "St Hilda’s Infirmary", "“It’s a standing order. I pay for the bottles the ward can’t afford, and the matron leaves me this one parcel.”", ["Ask what’s in it.", "“Something you’d call medicine and I’d call a perfectly adequate supper. Leave the string tied, would you?”", "A discreet collection"], ["Ask about the ward.", "“Three beds, and a fourth they keep empty until the rain starts. Tell the matron it’s paid for.”", "The fourth bed"]],
+  "dwayne:nave": ["Dwayne Dantès", "Saint Vey’s nave", "Please sit, if you like. It is surprisingly difficult to find a quiet room in this city.", ["Ask what brought him here.", "The last bell. I wanted to hear how it sounded from the other side of the doors.", "Dwayne in the second pew"], ["Sit without asking.", "He sets the hat across his knees. For a moment neither of you speaks.", "A quiet minute at Saint Vey’s"]],
+  "xio:ingots": ["Xio Derecha", "A / INGOTS", "Six casts on the ledger, seven on the receipt, and the scale checks out. I’ll ask who countersigned the receipt.", ["Compare the manifest and the receipt.", "Use the number on the original ledger. The receipt may have been changed after loading.", "The seventh cast"], ["Check the scale first.", "Exactly. Leave the test weight in the middle of the plate. If it balances, the discrepancy is on paper.", "The balance test"]],
+  "xio:post": ["Xio Derecha", "Dispatch inquiry", "You found nine seal numbers for eight bags. Let me see the original tally.", ["Show her the dispatch mark.", "Good. I’ll reinterview the porter before I change the report. It’s evidence of a ninth seal, not a ninth bag.", "Nine seals, eight bags"], ["Suggest there was a ninth bag.", "Possibly. But let’s not write a conclusion before we find a receipt for it.", "Request for the original receipt"]]
+};
+// Things that can be looked at outside the case: place, title, what is seen; then, where something can be done, the label, what follows, and the label that undoes it.
+export const SIGHTS = {
+  slate: ['St Hilda’s Infirmary', 'Ward slate', 'Three names, three beds. The matron keeps the fourth free for people brought in from the viaduct.'],
+  dispensary: ['St Hilda’s Infirmary', 'Dispensary ledger', 'Bottles for the fever ward and one sealed parcel, collected by Mr White. No address is written beneath his name.'],
+  tenants: ['Morrow Terrace · No. 12', 'Landlady’s ledger', 'Two tenants signed in before the storm. Someone has entered a third name in the rain-smudged margin.'],
+  basket: ['Morrow Terrace · No. 6', 'Mending basket', 'Three lengths of black thread. One is knotted around an ironworks pay token. On the back, someone has scratched the letter A.'],
+  vent: ['St Orla’s Night Shelter', 'Iron stove', 'The old iron stove draws through a narrow vent. Someone has left dry kindling beside it.', 'Open the air vent', 'The coals catch. Warm light spreads over the benches.', 'Close the air vent'],
+  press: ['Cinderwater Bindery', 'Bindery press', 'A loose blue waybill lies between the brass plates. The bottom line has not taken the ink.', 'Pull the press lever', 'You press the sheet. The new impression reads: “Return to sender, Low Veil Stairs.”', 'Raise the press'],
+  hatch: ['Post Office', 'Dispatch hatch', 'The afternoon bags have gone. There is a little brass bell under the dispatch slot.', 'Ring for dispatch', 'A shutter opens. The outgoing tally shows eight bags, but nine seal numbers.', 'Reset the hatch'],
+  receipts: ['A / INGOTS', 'Receiving ledger', 'Yesterday’s marks are still chalked on the desk beside the receiving ledger.', 'Read the manifest', 'Six casts came in. The final receipt was stamped for seven. Xio may want the ledger and the scale reading together.'],
+  balance: ['A / INGOTS', 'Ingot balance', 'A certified test weight is sitting beside the loading scale.', 'Check the balance', 'The test weight balances exactly. A zero error doesn’t explain the seventh cast.'],
 };

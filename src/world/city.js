@@ -6,6 +6,7 @@ import { house, viaduct, underArch, cathedral, lampPost, lantern, chimney } from
 import { dock } from './dock.js';
 import { lowVeil } from './veil.js';
 import { story } from './story.js';
+import { ROOMS, INDOORS, rooms } from './rooms.js';
 import { westCrossing, exchange, morrow, infirmary, foundry } from './west.js';
 export { nightMail } from './masonry.js';
 
@@ -15,10 +16,13 @@ export const SPAWN = [0, 22.6], BOUNDS = [-77.4, -17.2, 25.7, 23.7];
 const SHUT = [-80, -70, -50]; // arches boarded in for trade
 // Where feet may go, as overlapping rectangles: x0, z0, x1, z1.
 export const AREAS = [BOUNDS, [-77.4, 23, -33.1, 41.2], [25, -4.15, 39.2, 0.3], // the ironworks yard, the pier
-  [178.35, -15.8, 181.65, 2.75], [173.3, -10.3, 177.4, -5.6], [177, -8.7, 179, -7.3], [182.6, -12.3, 186.8, -7.8], [181, -10.7, 183, -9.3], [175.8, -19.5, 184.2, -15.7], [179.2, -22.4, 180.8, -15], [175.4, -27.6, 184.6, -22.05]]; // Low Veil: the causeway and its rooms
+  [178.35, -15.8, 181.65, 2.75], [173.3, -10.3, 177.4, -5.6], [177, -8.7, 179, -7.3], [182.6, -12.3, 186.8, -7.8], [181, -10.7, 183, -9.3], [175.8, -19.5, 184.2, -15.7], [179.2, -22.4, 180.8, -15], [175.4, -27.6, 184.6, -22.05], // Low Veil: the causeway and its rooms
+  ...ROOMS.map((r) => [r.x, -r.d, r.x + r.w, 0])];
+// The streets, Low Veil under them, and the rooms behind the doors each have their own light and weather.
+export const zoneOf = (x) => (x > INDOORS ? 'rooms' : x > 145 ? 'veil' : 'city');
 // Raised paving: x0, z0, x1, z1, height
 export const PAVE = [[-10.05, -9.3, -7.7, 8.2, 0.12], [-16.1, 6.25, -10, 8.2, 0.12], [7.7, -9.3, 10.05, 6, 0.12], [10, 3.95, 24, 6, 0.12], [-10.05, -9.75, 10.05, -9.3, 0.12], [-10.05, -17.8, 10.05, -9.7, 0.24], [10, -17.8, 24, -13.95, 0.12], [22, -13.95, 24, 3.95, 0.12], [-29.05, -17, -27.3, 8.2, 0.12], [-40.2, 6.25, -29, 8.2, 0.12], [-64.8, -5.2, -40.2, 8.2, 0.12], [-77.4, 6.9, -64.8, 8.2, 0.12], [-71.4, -13.2, -35.6, -9.6, 0.12], [-18, -9.2, -15.95, 6.25, 0.12], [-27.4, -9.2, -18, -7.6, 0.12], [-33, 22.4, 27, 24.05, 0.12], [-3, 24, 3, 28.9, 0.12]];
-export const groundY = (x, z) => { if (x > 160) return 0.32 + Math.max(0, Math.min(4, Math.floor((z - 1.52) / 0.27) + 1)) * 0.105; if (x > 25.95) return 0.185 * Math.max(0, Math.min(1, (x - 26.1) / 1.0)); let h = 0; for (const [a, b, c, d, y] of PAVE) if (x > a && x < c && z > b && z < d && y > h) h = y; return h; };
+export const groundY = (x, z) => { if (x > INDOORS) return 0.32; if (x > 160) return 0.32 + Math.max(0, Math.min(4, Math.floor((z - 1.52) / 0.27) + 1)) * 0.105; if (x > 25.95) return 0.185 * Math.max(0, Math.min(1, (x - 26.1) / 1.0)); let h = 0; for (const [a, b, c, d, y] of PAVE) if (x > a && x < c && z > b && z < d && y > h) h = y; return h; };
 
 // `flush` is called as each district is finished, so its geometry can be handed on and let go before the next begins.
 export function buildCity(flush = () => {}) {
@@ -56,14 +60,18 @@ export function buildCity(flush = () => {}) {
   k.use('vault lamps'); for (const x of [-60, -40, -30, -20, -10, 0, 10, 20]) { k.tube([V(x, 7.4, 19), V(x, 6.55, 19)], 0.014, 5, IRON); lantern(k, x, 5.95, 19, x ? 3.6 : 5.0, 12, 1.7); }
 
   k.use('street'); for (const [x, z] of [[-5.6, 15.9], [4.2, 5.6], [-4.4, -8.6], [7.2, -4.4], [-7.2, 8.7], [-23, 4], [23.4, 5.2], [23.4, -12], [-14, 15.6], [14, 15.6], [6.6, 21.9], [-24.5, 14.8]]) lampPost(k, x, groundY(x, z), z);
+  // The Post Office hatch: a dispatch slot in the shopfront with its bell, and a shutter that lifts on the outgoing tally.
+  k.use('hatch'); const HP = S('wood', '#5e1f1a'); k.at(-9.80, 0.12, -1.97, Math.PI / 2, () => { k.box(0, 0.62, 0, 1.0, 1.24, 0.14, HP, 0.02); k.box(0, 1.02, 0.072, 0.66, 0.60, 0.012, S('iron', '#0c0a09')); for (const s of [-1, 1]) k.box(s * 0.38, 0.96, 0.10, 0.08, 0.76, 0.08, BRASS, 0.012); for (const y of [0.94, 1.66]) k.box(0, y, 0.10, 0.84, 0.08, 0.08, BRASS, 0.012); k.box(0, 0.88, 0.2, 0.96, 0.05, 0.28, OAK, 0.012); k.sign(0, 1.74, 0.09, 0.86, 0.11, { text: 'DISPATCH', bg: '#3a100d', ink: '#e2b45e', px: 80 }); k.lathe(0.3, 0.70, 0.13, [[0.055, 0], [0.05, 0.03], [0.02, 0.055], [0, 0.06]], 14, BRASS); k.box(-0.08, 0.72, 0.075, 0.42, 0.05, 0.02, S('iron', '#0c0a09')); k.box(-0.08, 0.78, 0.085, 0.46, 0.02, 0.03, BRASS);
+    k.sign(0, 1.03, 0.082, 0.62, 0.57, { lines: [['OUTGOING', 0.14, 0.12], ['BAGS      8', 0.38, 0.13, 'italic 400'], ['1  2  3  4  5', 0.62, 0.11, 'italic 400'], ['6  7  8  9', 0.82, 0.11, 'italic 400']], bg: '#d8c79c', ink: '#2a1f14', px: 240, glow: 0.12 }); });
+  k.use('hatch shutter'); k.at(-9.80, 0.12, -1.97, Math.PI / 2, () => { for (let i = 0; i < 8; i++) k.box(0, 1.02 + i * 0.078, 0.095, 0.66, 0.074, 0.018, HP, 0.006); k.lathe(0, 1.05, 0.11, [[0, 0], [0.018, 0.015], [0, 0.03]], 8, BRASS); });
   stall(k, -5, 3, 'EVENING POST', '#6d2219', 'papers'); stall(k, 6, 1.4, 'COFFEE • 1d', '#1d5450', 'coffee'); props(k);
   flush(k);
-  for (const part of [westCrossing, exchange, morrow, infirmary, foundry, dock, lowVeil, story]) { part(k, groundY); flush(k); }
+  for (const part of [westCrossing, exchange, morrow, infirmary, foundry, dock, lowVeil, story, rooms]) { part(k, groundY); flush(k); }
   return { kit: k, carve: underArch(19, ARCHES.filter((x) => !SHUT.includes(x))) };
 }
 
 function chapel(k, x, z) { // St Orla's
-  k.use('chapel'); const G = S('gothic', '#d9d2c6'), GT = S('gothic', '#f3ead9'), w = 7, L = 9; k.at(x, 0, z - 0.02, 0, () => {
+  k.use('chapel'); const G = S('gothic', '#d9d2c6'), GT = S('gothic', '#f3ead9'), w = 7, L = 9; k.at(x, 0, z - 0.02, 0, () => { k.doors.push(k.world(0, 0, 0));
     const o = { w: 1.7, sill: 0.02, h: 1.9, head: 'point' }, b = k.bay(-1.35, 1.35, 0, 5.4, o, G, 0.5), g = k; for (let i = 0; i < 3; i++) g.arch(0, 1.92, 1.74 + i * 0.24, 'point', -0.4 + i * 0.18, 0.14, 0.18, GT, 13); k.box(0, 0, -0.52, 1.7, 3.5, 0.06, S('wood', '#4a2d1c')); for (let i = 0; i < 6; i++) k.box(-0.7 + i * 0.28, 0, -0.47, 0.24, 3.4, 0.03, S('wood', '#4a2d1c'), 0.012); for (const y of [0.5, 1.5]) k.box(0, y, -0.44, 1.6, 0.07, 0.03, IRON);
     for (const s of [-1, 1]) { const q = { w: 0.75, sill: 1.6, h: 1.8, head: 'point' }, B = k.bay(s < 0 ? -3.5 : 1.35, s < 0 ? -1.35 : 3.5, 0, 5.4, q, G, 0.4); k.pane({ ...B, sill: 1.6 }, -0.36, S('iron', '#fff', { k: K.stained, seed: 44 + s, g: 0.7 })); k.arch(B.a + 0.375, 3.4, 0.78, 'point', 0, 0.16, 0.08, GT, 9); k.wedge(B.a + 0.375, 1.44, 0.05, 1.0, 0.16, 0.06, 0.24, GT); }
     k.poly([V(-3.5, 5.4, 0), V(3.5, 5.4, 0), V(0, 9.6, 0)], G); k.ring(0, 6.6, 0.04, 0.62, 0.09, 24, GT); k.poly(Array.from({ length: 20 }, (_, i) => V(Math.cos((i / 20) * TAU) * 0.56, 6.6 + Math.sin((i / 20) * TAU) * 0.56, 0.03)), S('iron', '#fff', { k: K.rose, seed: 3, g: 0.8 }), Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * TAU), Math.sin((i / 20) * TAU)]));

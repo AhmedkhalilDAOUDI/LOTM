@@ -160,5 +160,11 @@ export function passer(n) {
   ][kind];
   return def(`passer${n}`, `Passer-by ${n + 1}`, 'City crowd', { stride: 0.95 + r() * 0.1, greet: sex === 'f' ? undefined : kind === 0 || kind === 2 ? 'hat' : 'chest' }, { ...body, wear: sex === 'm' ? men : women });
 }
+// Those who keep a counter.
+const STAFF = [
+  def('server', 'The server', 'Café Wren', { sway: 0.5, greet: 'chest' }, { sex: 'm', tall: 1.0, wide: 0.96, shape: [0.98, 1.02], skin: 'fair', eyes: 'brown', hair: DARK, age: 0.3, wear: [['trousers', { color: '#26262b' }], ['shirt', { color: '#efe8da' }], ['sleeves', { kind: 'shirt', color: '#efe8da', rolled: true }], ['neckwear', { kind: 'bow', color: '#1c1c22' }], ['waistcoat', { color: '#5a2a2c' }], ['apron', { color: '#e6dfd2', hem: 0.34 }], ['hands'], ['hair', { style: 'short', front: 'side' }], ['beard', { kind: 'moustache', length: 0.012 }]] }),
+  def('baker', 'The baker', 'Three Loaves', {}, { sex: 'f', tall: 0.97, wide: 1.1, shape: [1.06, 0.97], skin: 'rosy', eyes: 'blue', hair: BLONDE, belly: 0.02, age: 0.45, wear: [['skirt', { color: '#5c5247', full: 0.9, hem: 0.12 }], ['bodice', { color: '#8a6a3c', buttons: 5, collar: '#efe8da' }], ['sleeves', { kind: 'shirt', color: '#8a6a3c', rolled: true }], ['apron', { color: '#efe8da', bib: true, hem: 0.3 }], ['hands'], ['hair', { style: 'bun', front: 'curtain' }]] }),
+  def('nurse', 'The nurse', 'St Hilda’s Infirmary', {}, { sex: 'f', tall: 1.0, wide: 0.95, shape: [0.98, 1.0], skin: 'brown', eyes: 'brown', hair: BLACK, age: 0.25, wear: [['skirt', { color: '#4d6276', full: 0.86 }], ['bodice', { color: '#4d6276', buttons: 6, collar: '#f2ede0' }], ['sleeves', { kind: 'puff', size: 0.86, color: '#4d6276', cuff: '#f2ede0' }], ['apron', { color: '#f2ede0', bib: true, hem: 0.24 }], ['hands'], ['hair', { style: 'bun', front: 'sweep', part: 1 }]] }),
+];
 export const CROWD = Array.from({ length: 16 }, (_, i) => passer(i));
-export const PEOPLE = Object.fromEntries([...MAIN, ...STORY, ...TOWN, ...CROWD].map((d) => [d.id, d]));
+export const PEOPLE = Object.fromEntries([...MAIN, ...STORY, ...TOWN, ...STAFF, ...CROWD].map((d) => [d.id, d]));

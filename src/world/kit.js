@@ -3,8 +3,8 @@ import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
 export const SHEET = 4096; // height of the lettering sheet, 4096 wide
-export const M = { brick: 0, ashlar: 1, setts: 2, flags: 3, slate: 4, wood: 5, trim: 6, iron: 7, plaster: 8, gothic: 9 };
-export const K = { surface: 0, window: 1, sign: 2, stained: 3, glow: 4, rose: 5, shop: 6, cloth: 7 };
+export const M = { brick: 0, ashlar: 1, setts: 2, flags: 3, slate: 4, wood: 5, trim: 6, iron: 7, plaster: 8, gothic: 9, boards: 11, joinery: 12, tile: 13, paper: 14, cloth: 15 };
+export const K = { surface: 0, window: 1, sign: 2, stained: 3, glow: 4, rose: 5, shop: 6, cloth: 7, night: 8 };
 const col = new THREE.Color(), p = V(), n = V(), e1 = V(), e2 = V();
 export const S = (m, t = '#ffffff', o = {}) => { col.set(t); return { m: M[m], t: [col.r, col.g, col.b].map((v) => Math.round(Math.sqrt(v) * 255)), ao: 1, k: 0, seed: 0, g: 0, ...o }; };
 export function rng(seed) { let a = seed * 7919 + 17; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -13,7 +13,7 @@ export function rng(seed) { let a = seed * 7919 + 17; return () => { a = (a + 0x
 export const HEAD = { flat: () => 0, seg: (t, w) => { const r = w * 0.9, h = w / 2; return Math.sqrt(r * r - h * h * t * t) - Math.sqrt(r * r - h * h); }, round: (t, w) => (w / 2) * Math.sqrt(Math.max(0, 1 - t * t)), point: (t, w) => { const a = w / 2 + (Math.abs(t) * w) / 2; return Math.sqrt(Math.max(0, w * w - a * a)); } };
 
 export class Kit {
-  constructor() { this.chunks = new Map(); this.m = new THREE.Matrix4(); this.solids = []; this.blocks = []; this.lamps = []; this.signs = []; this.pack = { y: 0 }; this.use('city'); }
+  constructor() { this.chunks = new Map(); this.m = new THREE.Matrix4(); this.solids = []; this.blocks = []; this.lamps = []; this.doors = []; this.signs = []; this.pack = { y: 0 }; this.use('city'); }
   use(name) { if (!this.chunks.has(name)) this.chunks.set(name, { pos: [], nor: [], uv: [], tint: [], mat: [], idx: [] }); this.c = this.chunks.get(name); return this; }
   at(x, y, z, ry, fn) { const keep = this.m.clone(); this.m.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); this.m.copy(keep); }
   world(x, y, z) { return V(x, y, z).applyMatrix4(this.m); }
@@ -34,6 +34,8 @@ export class Kit {
     });
     for (let i = 2; i < pts.length; i++) c.idx.push(base, base + i - 1, base + i);
   }
+  // Gives the last corners laid the normals of the curve they stand for, so round things are shaded round.
+  soften(ns) { const c = this.c, o = c.nor.length - ns.length * 3; ns.forEach((q, i) => { p.copy(q).transformDirection(this.m); c.nor[o + i * 3] = p.x; c.nor[o + i * 3 + 1] = p.y; c.nor[o + i * 3 + 2] = p.z; }); }
   quad(a, b, c, d, s, uvs, aos) { this.poly([a, b, c, d], s, uvs, aos); }
 
   // Box from its base centre. A chamfer (b) lets every edge catch the lamplight.
@@ -66,18 +68,21 @@ export class Kit {
     for (let j = 1; j < prof.length; j++) { const [r0, y0] = prof[j - 1], [r1, y1] = prof[j]; if (Math.abs(r0 - r1) + Math.abs(y0 - y1) < 1e-5) continue;
       for (let i = 0; i < seg; i++) { const a = lerp(a0, a1, i / seg), b = lerp(a0, a1, (i + 1) / seg), q = (r, h, t) => V(x + Math.sin(t) * r, y + h, z + Math.cos(t) * r);
         const uv = [[a * r0, y0], [b * r0, y0], [b * r1, y1], [a * r1, y1]];
-        if (r1 < 1e-4) this.poly([q(r0, y0, a), q(r0, y0, b), q(r1, y1, a)], s, uv.slice(0, 3)); else if (r0 < 1e-4) this.poly([q(r0, y0, a), q(r1, y1, b), q(r1, y1, a)], s, [uv[0], uv[2], uv[3]]); else this.quad(q(r0, y0, a), q(r0, y0, b), q(r1, y1, b), q(r1, y1, a), s, uv); } }
+        if (r1 < 1e-4) this.poly([q(r0, y0, a), q(r0, y0, b), q(r1, y1, a)], s, uv.slice(0, 3)); else if (r0 < 1e-4) this.poly([q(r0, y0, a), q(r1, y1, b), q(r1, y1, a)], s, [uv[0], uv[2], uv[3]]); else this.quad(q(r0, y0, a), q(r0, y0, b), q(r1, y1, b), q(r1, y1, a), s, uv);
+        if (seg < 10) continue; const N = (t) => V(Math.sin(t) * (y1 - y0), r0 - r1, Math.cos(t) * (y1 - y0)).normalize(), A = N(a), B = N(b); this.soften(r1 < 1e-4 ? [A, B, A] : r0 < 1e-4 ? [A, B, A] : [A, B, B, A]); } }
   }
   tube(pts, r, seg, s) {
     let prev; const up = V(0, 1, 0);
     pts.forEach((q, i) => { const d = V().subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize(), side = V().crossVectors(Math.abs(d.y) > 0.95 ? V(1, 0, 0) : up, d).normalize(), top = V().crossVectors(d, side);
       const ring = Array.from({ length: seg }, (_, k) => q.clone().addScaledVector(side, Math.cos((k / seg) * TAU) * r).addScaledVector(top, Math.sin((k / seg) * TAU) * r));
-      if (prev) for (let k = 0; k < seg; k++) { const l = (k + 1) % seg; this.quad(prev[k], prev[l], ring[l], ring[k], s); } prev = ring; });
+      if (prev) for (let k = 0; k < seg; k++) { const l = (k + 1) % seg; this.quad(prev[k], prev[l], ring[l], ring[k], s); if (seg > 4) { const c0 = pts[i - 1], n0 = V().subVectors(prev[k], c0), n1 = V().subVectors(prev[l], c0); this.soften([n0.normalize(), n1.normalize(), V().subVectors(ring[l], q).normalize(), V().subVectors(ring[k], q).normalize()]); } } prev = ring; });
   }
+  // A tube bent smoothly through a few points.
+  bend(pts, r, seg, s, n = 14) { this.tube(new THREE.CatmullRomCurve3(pts).getPoints(n), r, seg, s); }
   // A round moulding lying in the wall plane: rose windows, clock faces, arch hoods.
   ring(cx, cy, z, r, t, seg, s, a0 = 0, a1 = TAU, side = 6) {
     const q = (a, k) => { const b = (k / side) * TAU, rr = r + Math.cos(b) * t; return V(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z + Math.sin(b) * t); };
-    for (let i = 0; i < seg; i++) for (let k = 0; k < side; k++) { const a = lerp(a0, a1, i / seg), b = lerp(a0, a1, (i + 1) / seg); this.quad(q(a, k), q(b, k), q(b, k + 1), q(a, k + 1), s); }
+    for (let i = 0; i < seg; i++) for (let k = 0; k < side; k++) { const a = lerp(a0, a1, i / seg), b = lerp(a0, a1, (i + 1) / seg); this.quad(q(a, k), q(b, k), q(b, k + 1), q(a, k + 1), s); const N = (t, j) => { const u = (j / side) * TAU; return V(Math.cos(t) * Math.cos(u), Math.sin(t) * Math.cos(u), Math.sin(u)); }; this.soften([N(a, k), N(b, k), N(b, k + 1), N(a, k + 1)]); }
   }
   // One bay of wall with an opening cut through it, reveals included. Returns the head curve so frames can follow it.
   bay(x0, x1, y0, y1, o, s, depth = 0.22, rs = s) {
